@@ -8,7 +8,7 @@ from pathlib import Path
 SEMVER = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
 REQUIRED = ["LICENSE", "README.md", "CONTRIBUTING.md", "CHANGELOG.md", "VERSION", ".gitattributes",
             "docs/SPEC.md", "docs/BACKLOG.md", "docs/ADR.md", "docs/SPRINT-PLAN.md",
-            "docs/RELEASE-POLICY.md", "docs/TEST-PLAN.md", "docs/design/tokens.json"]
+            "docs/RELEASE-POLICY.md", "scripts/version.py", "engine/buildinfo.go", "docs/TEST-PLAN.md", "docs/design/tokens.json"]
 LINK = re.compile(r"\]\(([^)#:]+)(#[^)]*)?\)")
 
 
@@ -24,6 +24,11 @@ def check(root: Path) -> list[str]:
     log = root / "CHANGELOG.md"
     if log.is_file() and version and f"## {version}" not in log.read_text(encoding="utf-8"):
         errors.append(f"CHANGELOG.md has no section for {version}")
+    go = root / "engine" / "buildinfo.go"
+    if go.is_file() and version:
+        m = re.search(r'version\s*=\s*"([^"]*)"', go.read_text(encoding="utf-8"))
+        if not m or m.group(1) != version:
+            errors.append(f"engine/buildinfo.go version {m.group(1) if m else None!r} differs from VERSION {version!r}")
     tok = root / "docs/design/tokens.json"
     if tok.is_file():
         try:
