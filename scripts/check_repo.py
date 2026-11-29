@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Repository checks run by CI. Exit code 0 = ok. Standard library only."""
+import json
+import re
+import sys
+from pathlib import Path
+
+SEMVER = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
+REQUIRED = ["README.md", "CONTRIBUTING.md", "CHANGELOG.md", "VERSION", ".gitattributes",
+            "docs/SPEC.md", "docs/BACKLOG.md", "docs/ADR.md", "docs/SPRINT-PLAN.md",
+            "docs/RELEASE-POLICY.md", "docs/TEST-PLAN.md", "docs/design/tokens.json"]
+LINK = re.compile(r"\]\(([^)#:]+)(#[^)]*)?\)")
+
+
+def check(root: Path) -> list[str]:
+    errors: list[str] = []
+    for name in REQUIRED:
+        if not (root / name).is_file():
+            errors.append(f"missing file: {name}")
+    vfile = root / "VERSION"
+    version = vfile.read_text(encoding="utf-8").strip() if vfile.is_file() else ""
+    if not SEMVER.match(version):
+        errors.append(f"VERSION is not SemVer: {version!r}")
+    log = root / "CHANGELOG.md"
+    if log.is_file() and version and f"## {version}" not in log.read_text(encoding="utf-8"):
+        errors.append(f"CHANGELOG.md has no section for {version}")
+    tok = root / "docs/design/tokens.json"
+    if tok.is_file():
+        try:
+            json.loads(tok.read_text(encoding="utf-8"))
+        except ValueError as e:
+            errors.append(f"tokens.json is not valid JSON: {e}")
+    for md in [root / "README.md", root / "CONTRIBUTING.md", *sorted((root / "docs").glob("*.md"))]:
+        if not md.is_file():
+            continue
+        for m in LINK.finditer(md.read_text(encoding="utf-8")):
+            target = m.group(1)
+            if target.startswith(("http", "mailto")):
+                continue
+            if not (md.parent / target).exists():
+                errors.append(f"{md.relative_to(root)}: broken link {target}")
+    return errors
+
+
+if __name__ == "__main__":
+    base = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent
+    problems = check(base)
+    for p in problems:
+        print("ERROR", p)
+    print("repo checks:", "FAILED" if problems else "ok")
+    sys.exit(1 if problems else 0)
