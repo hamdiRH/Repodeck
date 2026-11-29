@@ -4,6 +4,12 @@ Manage many GitHub accounts on one Windows PC. Lists your Git projects, picks th
 
 > Status: pre-release. This repository holds the plan, the design and the project rules. The app code arrives in Sprint 3.
 
+## Licence
+MIT. See [LICENSE](LICENSE).
+
+## Code
+- [engine/](engine/README.md): the Go engine from the MVP (moved here in Sprint 3).
+
 ## Plan and docs
 - [Product spec](docs/SPEC.md)
 - [Backlog](docs/BACKLOG.md)
@@ -12,6 +18,7 @@ Manage many GitHub accounts on one Windows PC. Lists your Git projects, picks th
 - [Release policy](docs/RELEASE-POLICY.md)
 - [Test plan](docs/TEST-PLAN.md)
 - [Design tokens](docs/design/tokens.json)
+- [MVP notes](docs/mvp/HANDOFF.md) (history, safety rules, traps)
 
 ## How we work
 Every step is one patch file. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [release policy](docs/RELEASE-POLICY.md). Branches: `main` (released) and `staging` (integration).
