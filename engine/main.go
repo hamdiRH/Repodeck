@@ -52,8 +52,6 @@ var assets = map[string]struct {
 	"/main.js":    {"text/javascript", &mainJS},
 }
 
-const version = "0.1.0"
-
 var (
 	mu      sync.Mutex
 	clients atomic.Int32
@@ -107,7 +105,7 @@ func state(c Config) map[string]any {
 	}
 	return map[string]any{"profiles": c.Profiles, "folders": c.Folders, "repos": repos, "default": def, "warning": warn, "theme": c.Theme,
 		"view": c.View, "terminal": c.Terminal, "cmderPath": c.CmderPath, "removed": len(c.Removed),
-		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "lang": c.Lang, "tray": trayActive.Load(), "version": version}
+		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "lang": c.Lang, "tray": trayActive.Load(), "version": version, "buildId": buildID(), "channel": channel}
 }
 
 func find(c Config, id string) (Profile, error) {

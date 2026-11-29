@@ -37,7 +37,7 @@ $("#syncclose").onclick = () => $("#syncbox").close();
 
 /* ---------- about ---------- */
 $("#about").onclick = () => {
-  $("#aversion").textContent = "v" + (S.version || "") + " beta";
+  $("#aversion").textContent = S.buildId || ("v" + (S.version || ""));
   $("#changes").replaceChildren(...CHANGES.map(([v, list]) => el("div", {}, el("strong", {textContent:v, className:"ltr"}), el("ul", {className:"ltr", dir:"ltr"}, ...list.map(x => el("li", {textContent:x}))))));
   $("#autostart").checked = !!S.autostart;
   $("#aboutbox").showModal();
