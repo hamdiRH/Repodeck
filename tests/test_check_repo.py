@@ -39,6 +39,11 @@ class CheckRepo(unittest.TestCase):
         (self.tmp / "VERSION").write_text("9.9.9\n", encoding="utf-8")
         self.assertTrue(any("CHANGELOG" in e for e in check_repo.check(self.tmp)))
 
+    def test_engine_version_mismatch_is_reported(self):
+        go = self.tmp / "engine/buildinfo.go"
+        go.write_text(go.read_text(encoding="utf-8").replace('"0.2.0"', '"0.9.0"', 1), encoding="utf-8")
+        self.assertTrue(any("differs from VERSION" in e for e in check_repo.check(self.tmp)))
+
     def test_bad_tokens_json_is_reported(self):
         (self.tmp / "docs/design/tokens.json").write_text("{oops", encoding="utf-8")
         self.assertTrue(any("tokens.json" in e for e in check_repo.check(self.tmp)))
