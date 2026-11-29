@@ -1,0 +1,450 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+)
+
+type Profile struct {
+	ID       string `json:"id"`
+	Label    string `json:"label"`
+	Username string `json:"username"`
+	Name     string `json:"name"`
+	Email    string `json:"email"`
+	SSHKey   string `json:"sshKey"`
+	Color    string `json:"color,omitempty"`
+}
+
+type Config struct {
+	Profiles  []Profile `json:"profiles"`
+	Folders   []string  `json:"folders"`
+	Repos     []string  `json:"repos"`
+	Theme     string    `json:"theme"`
+	View      string    `json:"view"`
+	Terminal  string    `json:"terminal"`
+	CmderPath string    `json:"cmderPath"`
+	Removed   []string  `json:"removed"`
+	Rules     []Rule    `json:"rules"`
+	Tab       string    `json:"tab"`
+	Lang      string    `json:"lang"`
+	CloneDir  string    `json:"cloneDir"`
+	Favorites []string  `json:"favorites,omitempty"`
+}
+
+const credKey = "credential.https://github.com.username"
+
+// keys that a profile controls
+var managed = []string{"user.name", "user.email", credKey, "core.sshCommand"}
+
+func configPath() string {
+	d, err := os.UserConfigDir()
+	if err != nil {
+		d = "."
+	}
+	return filepath.Join(d, "GitHubAccountManager", "config.json")
+}
+
+func loadConfig() (Config, error) {
+	var c Config
+	b, err := os.ReadFile(configPath())
+	if errors.Is(err, os.ErrNotExist) {
+		if h, e := os.UserHomeDir(); e == nil {
+			c.Folders = []string{h}
+		}
+		return c, nil
+	}
+	if err != nil {
+		return c, err
+	}
+	return c, json.Unmarshal(b, &c)
+}
+
+func saveConfig(c Config) error {
+	p := configPath()
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return err
+	}
+	b, _ := json.MarshalIndent(c, "", "  ")
+	if err := os.WriteFile(p+".tmp", b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(p+".tmp", p)
+}
+
+func run(timeout time.Duration, name string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	c := exec.CommandContext(ctx, name, args...)
+	c.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	c.WaitDelay = 2 * time.Second
+	hide(c)
+	out, err := c.CombinedOutput()
+	s := strings.TrimSpace(string(out))
+	if err != nil {
+		if s == "" {
+			s = err.Error()
+		}
+		return s, errors.New(s)
+	}
+	return s, nil
+}
+
+func git(args ...string) (string, error) { return run(20*time.Second, "git", args...) }
+
+// scope is either {"--global"} or {"-C", repo, "config", "--local"}.
+func cfg(repo string, args ...string) (string, error) {
+	if len(args) > 0 && !strings.HasPrefix(args[0], "--get") {
+		defer forgetSettings()
+	}
+	if repo == "" {
+		return git(append([]string{"config", "--global"}, args...)...)
+	}
+	return git(append([]string{"-C", repo, "config", "--local"}, args...)...)
+}
+
+func get(repo, key string) (string, bool) {
+	v, err := cfg(repo, "--get", key)
+	if err != nil {
+		return "", false
+	}
+	return v, true
+}
+
+func set(repo, key, val string) error {
+	if val == "" {
+		if _, ok := get(repo, key); !ok {
+			return nil
+		}
+		_, err := cfg(repo, "--unset-all", key)
+		return err
+	}
+	_, err := cfg(repo, "--replace-all", key, val)
+	return err
+}
+
+// backup copies a git config file once, before the first change.
+func backup(path string) error {
+	dst := path + ".ghm-backup"
+	if _, err := os.Stat(dst); err == nil {
+		return nil
+	}
+	in, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	_, err = io.Copy(out, in)
+	return err
+}
+
+func backupFor(repo string) error {
+	if repo == "" {
+		h, err := os.UserHomeDir()
+		if err != nil {
+			return err
+		}
+		return backup(filepath.Join(h, ".gitconfig"))
+	}
+	p, err := git("-C", repo, "rev-parse", "--git-common-dir")
+	if err != nil {
+		return err
+	}
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(repo, p)
+	}
+	return backup(filepath.Join(p, "config"))
+}
+
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+
+func sshCommand(key string) string {
+	return "ssh -i " + shellQuote(filepath.ToSlash(key)) + " -o IdentitiesOnly=yes"
+}
+
+var scpRe = regexp.MustCompile(`^(?:[^/@:]+@)?([^/:]{2,}):(.+)$`)
+
+// parseRemote recognises GitHub remotes, including SSH host aliases such as "github-work".
+func parseRemote(u string) (path string, ssh, ok bool) {
+	host := ""
+	if strings.Contains(u, "://") {
+		p, err := url.Parse(u)
+		if err != nil {
+			return
+		}
+		host, path, ssh = p.Hostname(), p.Path, p.Scheme == "ssh"
+		if p.Scheme != "ssh" && p.Scheme != "https" && p.Scheme != "http" {
+			return "", false, false
+		}
+	} else if m := scpRe.FindStringSubmatch(u); m != nil {
+		host, path, ssh = m[1], m[2], true
+	}
+	host = strings.ToLower(host)
+	alias := ssh && !strings.Contains(host, ".") && strings.HasPrefix(host, "github")
+	if host != "github.com" && host != "ssh.github.com" && !alias {
+		return "", false, false
+	}
+	return strings.TrimSuffix(strings.Trim(path, "/"), ".git"), ssh, true
+}
+
+type remote struct {
+	key, url, path string
+	ssh            bool
+}
+
+func remotes(repo string) (out []remote) {
+	s, err := cfg(repo, "--get-regexp", `^remote\..*\.(url|pushurl)$`)
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(s, "\n") {
+		k, v, ok := strings.Cut(strings.TrimSpace(line), " ")
+		if !ok {
+			continue
+		}
+		if p, ssh, ok := parseRemote(v); ok {
+			r := remote{k, v, p, ssh}
+			if strings.HasPrefix(k, "remote.origin.") {
+				out = append([]remote{r}, out...)
+			} else {
+				out = append(out, r)
+			}
+		}
+	}
+	return
+}
+
+// cleanRemotes removes user names (or tokens) and SSH aliases that would override the chosen account.
+func cleanRemotes(repo string) error {
+	for _, r := range remotes(repo) {
+		want := "https://github.com/" + r.path + ".git"
+		if r.ssh {
+			if strings.Contains(r.url, "ssh.github.com") {
+				continue // port 443 setup, leave as is
+			}
+			want = "git@github.com:" + r.path + ".git"
+		} else if p, err := url.Parse(r.url); err != nil || p.User == nil {
+			continue
+		}
+		if want == r.url || want == r.url+".git" {
+			continue
+		}
+		if _, err := cfg(repo, "--replace-all", r.key, want, "^"+regexp.QuoteMeta(r.url)+"$"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// assign applies a profile to one repository, or to the global default when repo is "".
+func assign(repo string, p Profile) error {
+	if err := backupFor(repo); err != nil {
+		return fmt.Errorf("could not back up git config: %w", err)
+	}
+	// Remember what was there before we touched it.
+	if _, ok := get(repo, "ghmanager.account"); !ok {
+		for i, k := range managed {
+			if v, ok := get(repo, k); ok {
+				if err := set(repo, fmt.Sprintf("ghmanager.prev%d", i), v); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	ssh := ""
+	if p.SSHKey != "" {
+		ssh = sshCommand(p.SSHKey)
+	} else if repo != "" {
+		// Without this a keyless profile would inherit the default account's key.
+		if g, ok := get("", "core.sshCommand"); ok && strings.Contains(g, "IdentitiesOnly") {
+			ssh = "ssh"
+		}
+	} else if _, ok := get(repo, "ghmanager.account"); !ok {
+		ssh, _ = get(repo, "core.sshCommand") // not ours: keep it
+	}
+	for i, v := range []string{p.Name, p.Email, p.Username, ssh} {
+		if err := set(repo, managed[i], v); err != nil {
+			return err
+		}
+	}
+	if repo != "" {
+		if err := cleanRemotes(repo); err != nil {
+			return err
+		}
+	}
+	return set(repo, "ghmanager.account", p.ID)
+}
+
+// unassign restores what the repository had before, so it follows the default again.
+func unassign(repo string) error {
+	if _, ok := get(repo, "ghmanager.account"); !ok {
+		return nil
+	}
+	for i, k := range managed {
+		prev := fmt.Sprintf("ghmanager.prev%d", i)
+		v, _ := get(repo, prev)
+		if err := set(repo, k, v); err != nil {
+			return err
+		}
+		if err := set(repo, prev, ""); err != nil {
+			return err
+		}
+	}
+	return set(repo, "ghmanager.account", "")
+}
+
+var skip = map[string]bool{"node_modules": true, "appdata": true, "windows": true, "program files": true,
+	"program files (x86)": true, "programdata": true, "$recycle.bin": true, "system volume information": true,
+	"vendor": true, ".cache": true, ".cargo": true, ".rustup": true, ".nuget": true, ".gradle": true}
+
+func scan(folders []string) []string {
+	found := []string{}
+	for _, root := range folders {
+		root = filepath.Clean(root)
+		filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || !d.IsDir() {
+				return nil // unreadable folders are skipped
+			}
+			if p != root && (skip[strings.ToLower(d.Name())] || d.Name() == ".git") {
+				return filepath.SkipDir
+			}
+			if _, e := os.Stat(filepath.Join(p, ".git")); e == nil {
+				found = append(found, p)
+				return filepath.SkipDir
+			}
+			return nil
+		})
+	}
+	slices.Sort(found)
+	found = slices.Compact(found)
+	onGitHub := make([]bool, len(found))
+	each(len(found), func(i int) { onGitHub[i] = len(remotesOf(repoSettings(found[i]))) > 0 })
+	out := []string{}
+	for i, p := range found {
+		if onGitHub[i] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func samePath(a, b string) bool {
+	a, b = filepath.Clean(a), filepath.Clean(b)
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
+}
+
+func hasPath(list []string, p string) bool {
+	return slices.ContainsFunc(list, func(x string) bool { return samePath(x, p) })
+}
+
+// merge keeps every known project and adds new ones, except those the user removed.
+func merge(known, found, removed []string) []string {
+	out := slices.Clone(known)
+	for _, p := range found {
+		if !hasPath(out, p) && !hasPath(removed, p) {
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+type Repo struct {
+	Path     string   `json:"path"`
+	Name     string   `json:"name"`
+	GitHub   string   `json:"github"`
+	SSH      bool     `json:"ssh"`
+	Account  string   `json:"account"`
+	Warnings []string `json:"warnings"`
+	Missing  bool     `json:"missing"`
+}
+
+func remotesOf(s settings) (out []remote) {
+	for _, k := range s.order {
+		if !strings.HasPrefix(k, "remote.") || !(strings.HasSuffix(k, ".url") || strings.HasSuffix(k, ".pushurl")) {
+			continue
+		}
+		for _, v := range s.local[k] {
+			if p, ssh, ok := parseRemote(v); ok {
+				r := remote{k, v, p, ssh}
+				if strings.HasPrefix(k, "remote.origin.") {
+					out = append([]remote{r}, out...)
+				} else {
+					out = append(out, r)
+				}
+			}
+		}
+	}
+	return
+}
+
+func describe(path string) (Repo, bool) {
+	// Without its own .git, git would answer for a parent repository.
+	if _, err := os.Stat(filepath.Join(path, ".git")); err != nil {
+		return Repo{}, false
+	}
+	s := repoSettings(path)
+	r := remotesOf(s)
+	if len(r) == 0 {
+		return Repo{}, false
+	}
+	id := s.get("ghmanager.account")
+	return Repo{Path: path, Name: filepath.Base(path), GitHub: r[0].path, SSH: r[0].ssh, Account: id}, true
+}
+
+var userRe = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,38})$`)
+
+func validate(p *Profile) error {
+	for _, f := range []*string{&p.Label, &p.Username, &p.Name, &p.Email, &p.SSHKey} {
+		*f = strings.TrimSpace(*f)
+		if strings.ContainsAny(*f, "\r\n\x00") {
+			return errors.New("fields cannot contain line breaks")
+		}
+	}
+	p.SSHKey = strings.Trim(p.SSHKey, `"`)
+	if !userRe.MatchString(p.Username) {
+		return errors.New("enter the GitHub username (not the email)")
+	}
+	if p.Name == "" || !strings.Contains(p.Email, "@") {
+		return errors.New("commit name and a valid email are required")
+	}
+	if p.SSHKey != "" {
+		if s, err := os.Stat(p.SSHKey); err != nil || s.IsDir() {
+			return errors.New("SSH key file not found: " + p.SSHKey)
+		}
+		if strings.HasSuffix(p.SSHKey, ".pub") {
+			return errors.New("choose the private key, not the .pub file")
+		}
+	}
+	if !slices.Contains(accountColors, p.Color) {
+		return errors.New("unknown colour")
+	}
+	if p.Label == "" {
+		p.Label = p.Username
+	}
+	return nil
+}
