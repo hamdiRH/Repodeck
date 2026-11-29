@@ -1,0 +1,19 @@
+# build output
+/dist/
+/build/
+/out/
+*.exe
+*.msi
+# dependencies
+node_modules/
+target/
+# local data
+Repodeck-data/
+.env
+*.key
+*.pem
+# editors and OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
