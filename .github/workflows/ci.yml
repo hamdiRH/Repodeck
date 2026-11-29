@@ -4,6 +4,8 @@ on:
     branches: [staging, main]
   push:
     branches: [staging, main]
+env:
+  PYTHONUTF8: "1"
 jobs:
   repo-checks:
     name: Repo checks (${{ matrix.os }})
@@ -50,11 +52,32 @@ jobs:
           go-version-file: engine/go.mod
           cache: false
       - run: go vet ./...
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build ID
+        id: bid
+        shell: bash
+        run: |
+          CH=staging
+          [ "${{ github.ref_name }}" = "main" ] && CH=stable
+          SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          echo "flags=$(python ../scripts/version.py ldflags --build ${{ github.run_number }} --commit $SHA --channel $CH)" >> "$GITHUB_OUTPUT"
+          echo "sha=${SHA:0:7}" >> "$GITHUB_OUTPUT"
+          echo "channel=$CH" >> "$GITHUB_OUTPUT"
+          python ../scripts/version.py build-id --build ${{ github.run_number }} --commit $SHA --channel $CH
       - name: Build
-        run: go build -trimpath -ldflags "-H=windowsgui -s -w" -o ../dist/engine.exe .
+        run: go build -trimpath -ldflags "-H=windowsgui -s -w ${{ steps.bid.outputs.flags }}" -o ../dist/engine.exe .
+      - name: Check the Build ID is inside the exe
+        shell: python
+        run: |
+          data = open("../dist/engine.exe", "rb").read()
+          for needle in ("${{ steps.bid.outputs.sha }}", "${{ steps.bid.outputs.channel }}", "${{ github.run_number }}"):
+              assert needle.encode() in data, f"{needle} not found in engine.exe"
+          print("Build ID found in engine.exe")
       - uses: actions/upload-artifact@v4
         with:
-          name: engine-windows
+          name: engine-windows-build-${{ github.run_number }}
           path: dist/engine.exe
       # Known risk: some MVP tests use Unix tools and never ran on Windows.
       # Results are shown but do not block yet. Fixed in the engine port (S3-05).
