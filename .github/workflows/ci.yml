@@ -21,3 +21,43 @@ jobs:
         run: python scripts/check_repo.py
       - name: Run tests
         run: python -m unittest discover -s tests -v
+  engine-linux:
+    name: Engine tests (ubuntu)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: engine/go.mod
+          cache: false
+      - name: Format check
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+  engine-windows:
+    name: Engine build (windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: engine/go.mod
+          cache: false
+      - run: go vet ./...
+      - name: Build
+        run: go build -trimpath -ldflags "-H=windowsgui -s -w" -o ../dist/engine.exe .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-windows
+          path: dist/engine.exe
+      # Known risk: some MVP tests use Unix tools and never ran on Windows.
+      # Results are shown but do not block yet. Fixed in the engine port (S3-05).
+      - name: Tests on Windows (informational)
+        continue-on-error: true
+        run: go test -count=1 ./...
