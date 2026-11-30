@@ -89,3 +89,39 @@ test('screenshots in both themes are taken for review', async ({ page }, info) =
   await page.waitForTimeout(300) // let the colour transition finish
   await page.screenshot({ path: info.outputPath('shell-light.png') })
 })
+
+test('window buttons do nothing in a browser and do not crash', async ({ page }) => {
+  await page.getByTestId('win-min').click()
+  await page.getByTestId('win-max').click()
+  await page.getByTestId('win-close').click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard')
+})
+
+test('window buttons call the desktop window when it exists', async ({ page }) => {
+  await page.addInitScript(() => {
+    const calls: string[] = []
+    ;(window as unknown as { __calls: string[] }).__calls = calls
+    ;(window as unknown as { __TAURI__: unknown }).__TAURI__ = {
+      window: {
+        getCurrentWindow: () => ({
+          minimize: async () => { calls.push('minimize') },
+          toggleMaximize: async () => { calls.push('toggleMaximize') },
+          close: async () => { calls.push('close') },
+          startDragging: async () => { calls.push('startDragging') },
+        }),
+      },
+    }
+  })
+  await page.reload()
+  await page.getByTestId('win-min').click()
+  await page.getByTestId('win-max').click()
+  await page.getByTestId('win-close').click()
+  const calls = await page.evaluate(() => (window as unknown as { __calls: string[] }).__calls)
+  expect(calls).toEqual(['minimize', 'toggleMaximize', 'close'])
+})
+
+test('the title bar is a drag region but the buttons are not', async ({ page }) => {
+  const has = (sel: string) => page.locator(sel).evaluate((el) => el.hasAttribute('data-tauri-drag-region'))
+  expect(await has('header.titlebar')).toBe(true)
+  expect(await has('[data-testid="win-close"]')).toBe(false)
+})
