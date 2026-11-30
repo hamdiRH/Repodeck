@@ -125,3 +125,47 @@ jobs:
         with:
           name: ui-package-lock
           path: ui/package-lock.json
+  app-windows:
+    name: Desktop app build (windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the UI with the Build ID
+        shell: bash
+        working-directory: ui
+        run: |
+          CH=staging
+          [ "${{ github.ref_name }}" = "main" ] && CH=stable
+          SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          export BUILD_ID="$(python ../scripts/version.py build-id --build ${{ github.run_number }} --commit $SHA --channel $CH)"
+          npm install --no-audit --no-fund
+          npm run build
+      - name: Build the desktop app (Tauri 2, no installer yet)
+        shell: bash
+        run: |
+          rustc --version
+          npm exec --prefix ui -- tauri build --no-bundle
+      - name: Smoke test, the app must stay open for 8 seconds (informational)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "src-tauri/target/release/repodeck.exe" -PassThru
+          Start-Sleep -Seconds 8
+          if ($p.HasExited) { throw "Repodeck closed early with code $($p.ExitCode)" }
+          Stop-Process -Id $p.Id -Force
+          Write-Output "Repodeck stayed open"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repodeck-windows-app-${{ github.run_number }}
+          path: src-tauri/target/release/repodeck.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cargo-lock
+          path: src-tauri/Cargo.lock
+          if-no-files-found: warn
