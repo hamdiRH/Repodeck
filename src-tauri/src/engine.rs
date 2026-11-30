@@ -51,6 +51,50 @@ pub fn engine_path(app_exe: &Path) -> PathBuf {
     app_exe.parent().unwrap_or_else(|| Path::new(".")).join(name)
 }
 
+/// Portable app: settings live next to the program, in Repodeck-data.
+pub fn portable_data_dir(app_exe: &Path) -> PathBuf {
+    app_exe.parent().unwrap_or_else(|| Path::new(".")).join("Repodeck-data")
+}
+
+/// Small stable hash (FNV-1a, 64 bit) used to name the extracted engine, so a new version never reuses an old file.
+pub fn fnv1a(bytes: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in bytes {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    h
+}
+
+/// Writes the engine that is built into the Portable program to `dir` and returns its path.
+/// The file name carries the hash of its content. An identical file is reused; other versions are removed when possible.
+pub fn extract_embedded(bytes: &[u8], dir: &Path) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    let name = format!("repodeck-engine-{:016x}{ext}", fnv1a(bytes));
+    let target = dir.join(&name);
+    let same = std::fs::metadata(&target).map(|m| m.len() == bytes.len() as u64).unwrap_or(false);
+    if !same {
+        let tmp = dir.join(format!("{name}.part"));
+        std::fs::write(&tmp, bytes).map_err(|e| format!("cannot write {}: {e}", tmp.display()))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755));
+        }
+        std::fs::rename(&tmp, &target).map_err(|e| format!("cannot place {}: {e}", target.display()))?;
+    }
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let n = entry.file_name().to_string_lossy().to_string();
+            if n.starts_with("repodeck-engine-") && n != name {
+                let _ = std::fs::remove_file(entry.path()); // an old engine that is still running cannot be removed: ignore
+            }
+        }
+    }
+    Ok(target)
+}
+
 pub struct Engine {
     child: Child,
     _stdin: ChildStdin, // keeping it open is what keeps the engine alive
@@ -58,9 +102,13 @@ pub struct Engine {
 }
 
 impl Engine {
-    pub fn start(path: &Path, timeout: Duration) -> Result<Engine, String> {
+    pub fn start(path: &Path, timeout: Duration, data_dir: Option<&Path>) -> Result<Engine, String> {
         let mut cmd = Command::new(path);
-        cmd.arg("--serve")
+        cmd.arg("--serve");
+        if let Some(dir) = data_dir {
+            cmd.arg("--data-dir").arg(dir);
+        }
+        cmd
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
@@ -163,15 +211,67 @@ mod tests {
 
     #[test]
     fn a_missing_engine_gives_a_clear_error() {
-        let e = Engine::start(Path::new("/nonexistent/repodeck-engine"), Duration::from_secs(1)).err().unwrap();
+        let e = Engine::start(Path::new("/nonexistent/repodeck-engine"), Duration::from_secs(1), None).err().unwrap();
         assert!(e.contains("cannot start the engine"), "{e}");
+    }
+
+
+    #[test]
+    fn portable_data_sits_next_to_the_app() {
+        let d = portable_data_dir(Path::new("/tools/Repodeck/Repodeck-Portable.exe"));
+        assert_eq!(d, Path::new("/tools/Repodeck/Repodeck-data"));
+    }
+
+    #[test]
+    fn fnv1a_is_stable_and_sensitive() {
+        assert_eq!(fnv1a(b""), 0xcbf2_9ce4_8422_2325);
+        assert_eq!(fnv1a(b"a"), 0xaf63_dc4c_8601_ec8c);
+        assert_ne!(fnv1a(b"engine v1"), fnv1a(b"engine v2"));
+    }
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("repodeck-test-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    #[test]
+    fn extracts_once_and_reuses_the_file() {
+        let dir = temp_dir("reuse");
+        let a = extract_embedded(b"engine v1", &dir).unwrap();
+        assert_eq!(std::fs::read(&a).unwrap(), b"engine v1");
+        let stamp = std::fs::metadata(&a).unwrap().modified().unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        let b = extract_embedded(b"engine v1", &dir).unwrap();
+        assert_eq!(a, b);
+        assert_eq!(std::fs::metadata(&b).unwrap().modified().unwrap(), stamp, "an identical file must not be rewritten");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_new_engine_gets_a_new_file_and_the_old_one_goes() {
+        let dir = temp_dir("upgrade");
+        let old = extract_embedded(b"engine v1", &dir).unwrap();
+        let new = extract_embedded(b"engine v2 longer", &dir).unwrap();
+        assert_ne!(old, new);
+        assert!(!old.exists(), "old engine should be removed");
+        assert_eq!(std::fs::read(&new).unwrap(), b"engine v2 longer");
+        let leftovers: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".part")).collect();
+        assert!(leftovers.is_empty(), "no half-written files may stay");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_unwritable_place_gives_a_clear_error() {
+        let e = extract_embedded(b"x", Path::new("/proc/definitely/not/writable")).unwrap_err();
+        assert!(e.contains("cannot"), "{e}");
     }
 
     // Runs only when REPODECK_ENGINE_BIN points at a real engine (CI sets it).
     #[test]
     fn starts_the_real_engine_answers_health_and_stops_it() {
         let Some(bin) = std::env::var_os("REPODECK_ENGINE_BIN") else { return };
-        let engine = Engine::start(Path::new(&bin), Duration::from_secs(10)).expect("engine starts");
+        let engine = Engine::start(Path::new(&bin), Duration::from_secs(10), None).expect("engine starts");
         let info = engine.info_json();
         assert!(info.contains("\"baseUrl\":\"http://127.0.0.1:"), "{info}");
         use std::io::{Read, Write};
