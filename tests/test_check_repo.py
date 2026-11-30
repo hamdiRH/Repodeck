@@ -44,6 +44,16 @@ class CheckRepo(unittest.TestCase):
         go.write_text(go.read_text(encoding="utf-8").replace('"0.2.0"', '"0.9.0"', 1), encoding="utf-8")
         self.assertTrue(any("differs from VERSION" in e for e in check_repo.check(self.tmp)))
 
+    def test_tauri_and_ui_versions_must_match(self):
+        for rel, old, new in (("src-tauri/Cargo.toml", 'version = "0.2.0"', 'version = "0.9.0"'),
+                              ("src-tauri/tauri.conf.json", '"version": "0.2.0"', '"version": "0.9.0"'),
+                              ("ui/package.json", '"version": "0.2.0"', '"version": "0.9.0"')):
+            f = self.tmp / rel
+            original = f.read_text(encoding="utf-8")
+            f.write_text(original.replace(old, new, 1), encoding="utf-8")
+            self.assertTrue(any(rel in e and "differs" in e for e in check_repo.check(self.tmp)), rel)
+            f.write_text(original, encoding="utf-8")
+
     def test_bad_tokens_json_is_reported(self):
         (self.tmp / "docs/design/tokens.json").write_text("{oops", encoding="utf-8")
         self.assertTrue(any("tokens.json" in e for e in check_repo.check(self.tmp)))
