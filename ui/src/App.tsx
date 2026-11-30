@@ -4,15 +4,14 @@ import { Sidebar } from './components/Sidebar'
 import { Page } from './components/Page'
 import { NAV, pageFromHash, type PageId } from './nav'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './theme'
-import { loadBuildId, FALLBACK } from './buildId'
+import { useEngine } from './useEngine'
 
 export function App() {
   const [theme, setTheme] = useState<Theme>(loadTheme)
   const [page, setPage] = useState<PageId>(() => pageFromHash(window.location.hash))
-  const [buildId, setBuildId] = useState(FALLBACK)
+  const { status, buildId } = useEngine()
 
   useEffect(() => { applyTheme(theme) }, [theme])
-  useEffect(() => { void loadBuildId().then(setBuildId) }, [])
   useEffect(() => {
     const onHash = () => setPage(pageFromHash(window.location.hash))
     window.addEventListener('hashchange', onHash)
@@ -33,7 +32,7 @@ export function App() {
     <div className="app">
       <TitleBar buildId={buildId} />
       <div className="body">
-        <Sidebar page={page} onNavigate={navigate} theme={theme} onToggleTheme={toggleTheme} />
+        <Sidebar page={page} onNavigate={navigate} theme={theme} onToggleTheme={toggleTheme} engine={status} />
         <main className="main"><Page item={item} /></main>
       </div>
     </div>

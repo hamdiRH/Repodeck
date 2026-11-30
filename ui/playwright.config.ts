@@ -8,5 +8,9 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: 'http://127.0.0.1:4173', trace: 'retain-on-failure', viewport: { width: 1440, height: 900 } },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } }],
-  webServer: { command: 'node scripts/serve.mjs', url: 'http://127.0.0.1:4173', reuseExistingServer: !process.env.CI },
+  webServer: [
+    { command: 'node scripts/serve.mjs', url: 'http://127.0.0.1:4173', reuseExistingServer: !process.env.CI },
+    // the real Go engine, headless, on a fixed port and token (tests only)
+    { command: 'node scripts/run-engine.mjs', url: 'http://127.0.0.1:4180/api/v1/health', reuseExistingServer: !process.env.CI, timeout: 120_000 },
+  ],
 })
