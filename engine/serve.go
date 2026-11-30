@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -23,6 +24,7 @@ type serveOptions struct {
 	port    int
 	token   string
 	origins []string
+	dataDir string
 }
 
 type originList []string
@@ -42,12 +44,22 @@ func parseServeFlags(args []string) (serveOptions, error) {
 	fs.IntVar(&opt.port, "port", 0, "test only: fixed port")
 	fs.StringVar(&opt.token, "token", "", "test only: fixed token")
 	fs.Var(&extra, "allow-origin", "extra page origin allowed to call the API (repeatable)")
+	fs.StringVar(&opt.dataDir, "data-dir", "", "keep settings in this folder (Portable)")
 	fs.Bool("tray", false, "started with Windows")
 	if err := fs.Parse(args); err != nil {
 		return opt, err
 	}
 	if (opt.port != 0 || opt.token != "") && !opt.serve {
 		return opt, fmt.Errorf("--port and --token only work with --serve")
+	}
+	if opt.dataDir == "" {
+		opt.dataDir = os.Getenv("REPODECK_DATA_DIR")
+	}
+	if opt.dataDir != "" && !filepath.IsAbs(opt.dataDir) {
+		return opt, fmt.Errorf("--data-dir must be a full path, got %q", opt.dataDir)
+	}
+	if opt.dataDir != "" && !opt.serve {
+		return opt, fmt.Errorf("--data-dir only works with --serve")
 	}
 	opt.origins = append(append([]string{}, defaultOrigins...), extra...)
 	return opt, nil
@@ -115,6 +127,13 @@ func apiRouter(host string, inner http.Handler) http.Handler {
 
 // runHeadless serves the API with no window, no tray and no single-instance file.
 func runHeadless(opt serveOptions) {
+	if opt.dataDir != "" {
+		if err := os.MkdirAll(opt.dataDir, 0o700); err != nil {
+			fmt.Fprintln(os.Stderr, "cannot use the data folder:", err)
+			os.Exit(1)
+		}
+		dataDirOverride = opt.dataDir
+	}
 	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", opt.port))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "cannot listen:", err)

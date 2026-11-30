@@ -50,7 +50,13 @@ const credKey = "credential.https://github.com.username"
 // keys that a profile controls
 var managed = []string{"user.name", "user.email", credKey, "core.sshCommand"}
 
+// dataDirOverride is set by --data-dir (the Portable app keeps its data next to itself).
+var dataDirOverride string
+
 func configPath() string {
+	if dataDirOverride != "" {
+		return filepath.Join(dataDirOverride, "config.json")
+	}
 	d, err := os.UserConfigDir()
 	if err != nil {
 		d = "."
