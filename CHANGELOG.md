@@ -16,4 +16,8 @@
 - feat(app): Tauri 2 desktop window around the UI (no title bar from Windows, our own with working minimise, maximise and close, drag by the title bar), app icon, min size 1100x700
 - ci: Windows build of the desktop app with a smoke test; Cargo.lock uploaded as an artifact
 - feat(scripts): version.py also keeps Cargo.toml, tauri.conf.json and ui/package.json in step; repo check fails on a mismatch
+- feat(engine): `--serve` headless mode with a ready line, token, CORS allow-list, `GET /api/v1/health`; exits when its input closes
+- feat(app): the desktop app starts the engine hidden and gives the window its address (`engine_info`)
+- feat(ui): typed engine client, Build ID from the engine, engine status in the sidebar
+- test: engine API contract tests (Go), engine client unit tests, e2e against the real engine, Rust tests that start and stop the real engine
 - test: version tool tests, Build ID tests in Go, VERSION must match the engine default

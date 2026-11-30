@@ -18,6 +18,8 @@ Status: accepted (D-06). Every task ships with tests. Unit tests for the Go engi
 ## ADR-006 Engine and UI talk over a local token-protected API
 Status: accepted. The engine listens on 127.0.0.1 with a random port. Every request needs a per-launch token and a Host check (same as the MVP). The UI never runs Git directly.
 
+Contract (patch 0006): `repodeck-engine --serve` runs with no window or tray and prints one JSON line `{"event":"ready","port":N,"token":"...","version":"...","buildId":"..."}`. It exits when its input closes (the app ended). The app asks for the address through the Tauri command `engine_info`. Calls are `POST /api/<action>` with `X-Token`; `GET /api/v1/health` needs no token. Browser pages may call only from the origins `tauri://localhost`, `http(s)://tauri.localhost` and any `--allow-origin` given; everything else gets 403.
+
 ## ADR-007 Storage
 Status: accepted. Settings and project metadata stay in JSON files in the user data folder (or `Repodeck-data` for Portable). SQLite is after 1.0 (D-02). Tokens are never stored by Repodeck.
 

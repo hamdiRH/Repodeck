@@ -98,7 +98,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # No lockfile yet: the first CI run creates one (uploaded below), patch 0005 commits it.
+      - uses: actions/setup-go@v5 # the e2e tests build and run the real engine
+        with:
+          go-version-file: engine/go.mod
+          cache: false
+      # No lockfile yet: the first CI run creates one (uploaded below), a later patch commits it.
       - run: npm install --no-audit --no-fund
       - name: Tokens are up to date
         run: node scripts/gen-tokens.mjs --check
@@ -136,6 +140,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: engine/go.mod
+          cache: false
       - name: Build the UI with the Build ID
         shell: bash
         working-directory: ui
@@ -146,24 +154,44 @@ jobs:
           export BUILD_ID="$(python ../scripts/version.py build-id --build ${{ github.run_number }} --commit $SHA --channel $CH)"
           npm install --no-audit --no-fund
           npm run build
+      - name: Build the engine (console program, started hidden by the app)
+        shell: bash
+        run: |
+          CH=staging
+          [ "${{ github.ref_name }}" = "main" ] && CH=stable
+          SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          FLAGS="$(python scripts/version.py ldflags --build ${{ github.run_number }} --commit $SHA --channel $CH)"
+          mkdir -p dist-app
+          (cd engine && go build -trimpath -ldflags "-s -w $FLAGS" -o ../dist-app/repodeck-engine.exe .)
       - name: Build the desktop app (Tauri 2, no installer yet)
         shell: bash
         run: |
           rustc --version
           npm exec --prefix ui -- tauri build --no-bundle
-      - name: Smoke test, the app must stay open for 8 seconds (informational)
+          cp src-tauri/target/release/repodeck.exe dist-app/repodeck.exe
+      - name: Rust tests, including the real engine start and stop
+        shell: bash
+        env:
+          REPODECK_ENGINE_BIN: ${{ github.workspace }}/dist-app/repodeck-engine.exe
+        run: cargo test --release --manifest-path src-tauri/Cargo.toml
+      - name: Smoke test, the app starts its engine and stops it again (informational)
         continue-on-error: true
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "src-tauri/target/release/repodeck.exe" -PassThru
+          $p = Start-Process -FilePath "dist-app/repodeck.exe" -PassThru
           Start-Sleep -Seconds 8
           if ($p.HasExited) { throw "Repodeck closed early with code $($p.ExitCode)" }
+          $e = Get-Process -Name "repodeck-engine" -ErrorAction SilentlyContinue
+          if (-not $e) { throw "The engine is not running" }
+          Write-Output "Repodeck and its engine are running"
           Stop-Process -Id $p.Id -Force
-          Write-Output "Repodeck stayed open"
+          Start-Sleep -Seconds 3
+          if (Get-Process -Name "repodeck-engine" -ErrorAction SilentlyContinue) { throw "The engine kept running after the app was stopped" }
+          Write-Output "The engine stopped with the app"
       - uses: actions/upload-artifact@v4
         with:
           name: repodeck-windows-app-${{ github.run_number }}
-          path: src-tauri/target/release/repodeck.exe
+          path: dist-app/
       - uses: actions/upload-artifact@v4
         with:
           name: cargo-lock
