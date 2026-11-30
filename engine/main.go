@@ -679,6 +679,15 @@ func alreadyRunning() bool {
 }
 
 func main() {
+	opt, err := parseServeFlags(os.Args[1:])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	if opt.serve {
+		runHeadless(opt)
+		return
+	}
 	quiet := len(os.Args) > 1 && os.Args[1] == "--tray" // started with Windows
 	if alreadyRunning() {
 		return
