@@ -22,14 +22,11 @@ $uninstaller = Get-ChildItem -Path $InstallDir -Filter "uninstall*.exe" | Select
 if (-not $uninstaller) { Fail "no uninstaller in $InstallDir" }
 Write-Output "Installed: $((Get-ChildItem $InstallDir | ForEach-Object Name) -join ', ')"
 
-Write-Output "Starting the installed app..."
-$p = Start-Process -FilePath (Join-Path $InstallDir "repodeck.exe") -PassThru
-Start-Sleep -Seconds 8
-if ($p.HasExited) { Fail "the installed app closed early with code $($p.ExitCode)" }
-if (-not (Get-Process -Name "repodeck-engine" -ErrorAction SilentlyContinue)) { Fail "the engine is not running" }
-Stop-Process -Id $p.Id -Force
-Start-Sleep -Seconds 3
-if (Get-Process -Name "repodeck-engine" -ErrorAction SilentlyContinue) { Fail "the engine kept running after the app stopped" }
+Write-Output "Starting the installed app and checking its engine..."
+$tempDir = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }
+$log = Join-Path $tempDir "repodeck-installed-startup.log"
+& (Join-Path $PSScriptRoot "app-smoke.ps1") -App (Join-Path $InstallDir "repodeck.exe") -Log $log
+if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { Fail "app smoke test failed" }
 
 Write-Output "Uninstalling silently..."
 $u = Start-Process -FilePath $uninstaller.FullName -ArgumentList "/S" -Wait -PassThru

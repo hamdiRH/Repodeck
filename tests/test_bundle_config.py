@@ -47,9 +47,23 @@ class BundleConfig(unittest.TestCase):
 
     def test_smoke_script_covers_install_start_stop_uninstall(self):
         ps = (ROOT / "scripts/installer-smoke.ps1").read_text(encoding="utf-8")
-        for needle in ("/S", "repodeck-engine.exe", "uninstall", "Stop-Process", "LOCALAPPDATA"):
+        for needle in ("/S", "repodeck-engine.exe", "uninstall", "LOCALAPPDATA", "app-smoke.ps1"):
             self.assertIn(needle, ps)
+        app = (ROOT / "scripts/app-smoke.ps1").read_text(encoding="utf-8")
+        for needle in ("Stop-Process", "repodeck-engine", "REPODECK_STARTUP_LOG", "WaitSeconds"):
+            self.assertIn(needle, app)
         self.assertNotRegex(ps, r"(?i)runas|-Verb\s+RunAs")  # never asks for admin
+
+    def test_installer_build_retries_and_caches_the_downloaded_tools(self):
+        self.assertIn("for attempt in 1 2 3 4 5", CI)
+        self.assertIn("hash mismatch", CI)
+        self.assertIn("actions/cache@v4", CI)
+
+    def test_the_app_starts_its_engine_before_the_window(self):
+        main = (ROOT / "src-tauri/src/main.rs").read_text(encoding="utf-8")
+        self.assertNotIn(".setup(", main)
+        self.assertIn(".manage(engine::EngineState", main)
+        self.assertLess(main.index("Engine::start"), main.index("tauri::Builder"))
 
 
 if __name__ == "__main__":
