@@ -23,7 +23,7 @@ $engine = $null
 while ((Get-Date) -lt $deadline) {
   Start-Sleep -Milliseconds 500
   if ($p.HasExited) { Show-State $p; throw "Repodeck closed early with code $($p.ExitCode)" }
-  $engine = Get-Process -Name "repodeck-engine" -ErrorAction SilentlyContinue
+  $engine = Get-Process -Name "repodeck-engine*" -ErrorAction SilentlyContinue
   if ($engine) { break }
 }
 if (-not $engine) { Show-State $p; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw "The engine is not running after $WaitSeconds seconds" }
@@ -32,5 +32,5 @@ Show-State $p
 
 Stop-Process -Id $p.Id -Force
 Start-Sleep -Seconds 3
-if (Get-Process -Name "repodeck-engine" -ErrorAction SilentlyContinue) { throw "The engine kept running after the app was stopped" }
+if (Get-Process -Name "repodeck-engine*" -ErrorAction SilentlyContinue) { throw "The engine kept running after the app was stopped" }
 Write-Output "OK: the engine stopped with the app"

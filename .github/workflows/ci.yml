@@ -211,6 +211,27 @@ jobs:
         run: |
           $f = Get-ChildItem dist-setup -Filter "Repodeck-Setup-*.exe" | Select-Object -First 1
           pwsh scripts/installer-smoke.ps1 -Installer $f.FullName
+      - name: Build the Portable app (one file, the engine is built into it)
+        shell: bash
+        env:
+          REPODECK_ENGINE_FILE: ${{ github.workspace }}/dist-app/repodeck-engine.exe
+        run: |
+          VER="$(python scripts/version.py show)"
+          SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          npm exec --prefix ui -- tauri build --no-bundle --features embed-engine
+          mkdir -p dist-portable
+          cp src-tauri/target/release/repodeck.exe "dist-portable/Repodeck-Portable-v${VER}-build${{ github.run_number }}-${SHA:0:7}.exe"
+          ls -la dist-portable
+      - name: Portable smoke test, unpack, start, keep data next to the file (informational)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem dist-portable -Filter "Repodeck-Portable-*.exe" | Select-Object -First 1
+          pwsh scripts/portable-smoke.ps1 -Portable $f.FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repodeck-portable-${{ github.run_number }}
+          path: dist-portable/
       - uses: actions/upload-artifact@v4
         with:
           name: repodeck-setup-${{ github.run_number }}

@@ -25,3 +25,6 @@
 - fix(app): start the engine in main() before the window is created, so it does not depend on the web view; REPODECK_STARTUP_LOG writes what happened
 - fix(ci): retry the installer build (Tauri's tool download can fail with a hash mismatch), cache the tools; smoke tests wait up to 25 seconds and print what they saw
 - test: version tool tests, Build ID tests in Go, VERSION must match the engine default
+- feat(portable): Portable app, one file that runs from any folder. The engine is built into it and unpacked to `Repodeck-data/engine` next to the file; settings live in `Repodeck-data` too (falls back to the user folder if the folder is read-only). Git credentials and gh sign-in stay in Windows
+- feat(engine): `--data-dir` (or `REPODECK_DATA_DIR`) moves all engine settings to a folder; only valid with `--serve` and an absolute path
+- ci: builds `Repodeck-Portable-v<VER>-build<N>-<sha7>.exe`, smoke-tests it (informational) and uploads it
