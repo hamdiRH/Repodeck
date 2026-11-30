@@ -24,4 +24,4 @@ Contract (patch 0006): `repodeck-engine --serve` runs with no window or tray and
 Status: accepted. Settings and project metadata stay in JSON files in the user data folder (or `Repodeck-data` for Portable). SQLite is after 1.0 (D-02). Tokens are never stored by Repodeck.
 
 ## ADR-008 Install type
-Status: accepted (D-15). Setup installs per user, no admin. Portable keeps data next to the file by default.
+Status: accepted (D-15). Implementation (patch 0008): Tauri's NSIS bundler with `installMode: currentUser` (installs to %LOCALAPPDATA%\Repodeck), the engine as a resource next to repodeck.exe, WebView2 bootstrapper embedded. Settings in the user data folder are kept on uninstall. Setup installs per user, no admin. Portable keeps data next to the file by default.

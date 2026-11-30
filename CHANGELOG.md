@@ -20,4 +20,6 @@
 - feat(app): the desktop app starts the engine hidden and gives the window its address (`engine_info`)
 - feat(ui): typed engine client, Build ID from the engine, engine status in the sidebar
 - test: engine API contract tests (Go), engine client unit tests, e2e against the real engine, Rust tests that start and stop the real engine
+- feat(installer): Setup installer (NSIS) that installs for the current user with no admin rights, includes the engine, installs WebView2 if missing, languages English, French, Arabic
+- ci: builds the Setup installer, names it with the Build ID, and smoke-tests silent install, start, stop and uninstall (informational for now)
 - test: version tool tests, Build ID tests in Go, VERSION must match the engine default

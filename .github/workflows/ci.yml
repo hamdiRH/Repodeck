@@ -188,6 +188,25 @@ jobs:
           Start-Sleep -Seconds 3
           if (Get-Process -Name "repodeck-engine" -ErrorAction SilentlyContinue) { throw "The engine kept running after the app was stopped" }
           Write-Output "The engine stopped with the app"
+      - name: Build the Setup installer (per user, NSIS)
+        shell: bash
+        run: |
+          VER="$(python scripts/version.py show)"
+          SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          npm exec --prefix ui -- tauri build --bundles nsis --config src-tauri/tauri.bundle.conf.json
+          mkdir -p dist-setup
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "dist-setup/Repodeck-Setup-v${VER}-build${{ github.run_number }}-${SHA:0:7}.exe"
+          ls -la dist-setup
+      - name: Setup installer smoke test, install then start then uninstall (informational)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem dist-setup -Filter "Repodeck-Setup-*.exe" | Select-Object -First 1
+          pwsh scripts/installer-smoke.ps1 -Installer $f.FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repodeck-setup-${{ github.run_number }}
+          path: dist-setup/
       - uses: actions/upload-artifact@v4
         with:
           name: repodeck-windows-app-${{ github.run_number }}
