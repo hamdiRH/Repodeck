@@ -8,7 +8,7 @@ from pathlib import Path
 SEMVER = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
 REQUIRED = ["LICENSE", "README.md", "CONTRIBUTING.md", "CHANGELOG.md", "VERSION", ".gitattributes",
             "docs/SPEC.md", "docs/BACKLOG.md", "docs/ADR.md", "docs/SPRINT-PLAN.md",
-            "docs/RELEASE-POLICY.md", "scripts/version.py", "engine/buildinfo.go", "docs/TEST-PLAN.md", "docs/design/tokens.json"]
+            "docs/RELEASE-POLICY.md", "scripts/version.py", "ui/package.json", "ui/src/tokens.css", "engine/buildinfo.go", "docs/TEST-PLAN.md", "docs/design/tokens.json"]
 LINK = re.compile(r"\]\(([^)#:]+)(#[^)]*)?\)")
 
 

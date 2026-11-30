@@ -1,0 +1,41 @@
+import { useCallback, useEffect, useState } from 'react'
+import { TitleBar } from './components/TitleBar'
+import { Sidebar } from './components/Sidebar'
+import { Page } from './components/Page'
+import { NAV, pageFromHash, type PageId } from './nav'
+import { applyTheme, loadTheme, saveTheme, type Theme } from './theme'
+import { loadBuildId, FALLBACK } from './buildId'
+
+export function App() {
+  const [theme, setTheme] = useState<Theme>(loadTheme)
+  const [page, setPage] = useState<PageId>(() => pageFromHash(window.location.hash))
+  const [buildId, setBuildId] = useState(FALLBACK)
+
+  useEffect(() => { applyTheme(theme) }, [theme])
+  useEffect(() => { void loadBuildId().then(setBuildId) }, [])
+  useEffect(() => {
+    const onHash = () => setPage(pageFromHash(window.location.hash))
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  const navigate = useCallback((id: PageId) => { window.location.hash = `/${id}` }, [])
+  const toggleTheme = useCallback(() => {
+    setTheme((t) => {
+      const next: Theme = t === 'dark' ? 'light' : 'dark'
+      saveTheme(next)
+      return next
+    })
+  }, [])
+
+  const item = NAV.find((n) => n.id === page) ?? NAV[0]!
+  return (
+    <div className="app">
+      <TitleBar buildId={buildId} />
+      <div className="body">
+        <Sidebar page={page} onNavigate={navigate} theme={theme} onToggleTheme={toggleTheme} />
+        <main className="main"><Page item={item} /></main>
+      </div>
+    </div>
+  )
+}

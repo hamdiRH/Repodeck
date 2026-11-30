@@ -19,3 +19,8 @@ Thumbs.db
 .DS_Store
 __pycache__/
 *.pyc
+
+# UI
+ui/dist/
+ui/test-results/
+ui/playwright-report/
