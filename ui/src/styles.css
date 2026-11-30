@@ -12,8 +12,11 @@ button { font: inherit; color: inherit; }
 .titlebar-title { font-weight: 600; }
 .chip { font-size: 12px; border-radius: var(--radius-1); padding: 3px 8px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border-strong); white-space: nowrap; }
 .tag-staging { font: 600 11px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--warning); background: var(--warning-bg); border-radius: var(--radius-1); padding: 3px 7px; }
-.wincontrols { display: flex; color: var(--subtle); }
-.wincontrols span { width: 44px; text-align: center; }
+.wincontrols { display: flex; align-self: stretch; margin-right: -6px; }
+.wincontrols button { width: 46px; border: 0; background: transparent; color: var(--subtle); font-size: 14px; cursor: default; transition: background var(--motion-1) ease-out; }
+.wincontrols button:hover { background: var(--hover); color: var(--text); }
+.wincontrols button.close:hover { background: var(--danger-solid); color: #fff; }
+.titlebar { user-select: none; }
 
 .body { flex: 1; display: flex; min-height: 0; }
 .sidebar { width: 232px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 18px 14px; background: var(--sidebar); border-right: 1px solid var(--border); }
