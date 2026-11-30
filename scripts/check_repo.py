@@ -8,7 +8,7 @@ from pathlib import Path
 SEMVER = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
 REQUIRED = ["LICENSE", "README.md", "CONTRIBUTING.md", "CHANGELOG.md", "VERSION", ".gitattributes",
             "docs/SPEC.md", "docs/BACKLOG.md", "docs/ADR.md", "docs/SPRINT-PLAN.md",
-            "docs/RELEASE-POLICY.md", "scripts/version.py", "ui/package.json", "ui/src/tokens.css", "engine/buildinfo.go", "docs/TEST-PLAN.md", "docs/design/tokens.json"]
+            "docs/RELEASE-POLICY.md", "scripts/version.py", "src-tauri/Cargo.toml", "src-tauri/tauri.conf.json", "src-tauri/icons/icon.ico", "ui/package.json", "ui/src/tokens.css", "engine/buildinfo.go", "docs/TEST-PLAN.md", "docs/design/tokens.json"]
 LINK = re.compile(r"\]\(([^)#:]+)(#[^)]*)?\)")
 
 
@@ -29,6 +29,14 @@ def check(root: Path) -> list[str]:
         m = re.search(r'version\s*=\s*"([^"]*)"', go.read_text(encoding="utf-8"))
         if not m or m.group(1) != version:
             errors.append(f"engine/buildinfo.go version {m.group(1) if m else None!r} differs from VERSION {version!r}")
+    for rel, pattern in (("src-tauri/Cargo.toml", r'(?m)^version\s*=\s*"([^"]*)"'),
+                         ("src-tauri/tauri.conf.json", r'"version"\s*:\s*"([^"]*)"'),
+                         ("ui/package.json", r'"version"\s*:\s*"([^"]*)"')):
+        f = root / rel
+        if f.is_file() and version:
+            m = re.search(pattern, f.read_text(encoding="utf-8"))
+            if not m or m.group(1) != version:
+                errors.append(f"{rel} version {m.group(1) if m else None!r} differs from VERSION {version!r}")
     tok = root / "docs/design/tokens.json"
     if tok.is_file():
         try:

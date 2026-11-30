@@ -50,6 +50,27 @@ def write_version(new: str, root: Path = ROOT) -> None:
         if n != 1:
             raise ValueError("could not find the version default in engine/buildinfo.go")
         go.write_text(text, encoding="utf-8")
+    cargo = root / "src-tauri" / "Cargo.toml"
+    if cargo.is_file():
+        text = cargo.read_text(encoding="utf-8")
+        text, n = re.subn(r'(?m)^(version\s*=\s*)"[^"]*"', rf'\1"{new}"', text, count=1)
+        if n != 1:
+            raise ValueError("could not find the version in src-tauri/Cargo.toml")
+        cargo.write_text(text, encoding="utf-8")
+    conf = root / "src-tauri" / "tauri.conf.json"
+    if conf.is_file():
+        text = conf.read_text(encoding="utf-8")
+        text, n = re.subn(r'("version"\s*:\s*)"[^"]*"', rf'\1"{new}"', text, count=1)
+        if n != 1:
+            raise ValueError("could not find the version in src-tauri/tauri.conf.json")
+        conf.write_text(text, encoding="utf-8")
+    pkg = root / "ui" / "package.json"
+    if pkg.is_file():
+        text = pkg.read_text(encoding="utf-8")
+        text, n = re.subn(r'("version"\s*:\s*)"[^"]*"', rf'\1"{new}"', text, count=1)
+        if n != 1:
+            raise ValueError("could not find the version in ui/package.json")
+        pkg.write_text(text, encoding="utf-8")
     log = root / "CHANGELOG.md"
     if log.is_file():
         text = log.read_text(encoding="utf-8")

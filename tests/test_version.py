@@ -16,6 +16,9 @@ class VersionTools(unittest.TestCase):
         shutil.copy(ROOT / "VERSION", self.tmp / "VERSION")
         shutil.copy(ROOT / "CHANGELOG.md", self.tmp / "CHANGELOG.md")
         shutil.copy(ROOT / "engine/buildinfo.go", self.tmp / "engine/buildinfo.go")
+        for rel in ("src-tauri/Cargo.toml", "src-tauri/tauri.conf.json", "ui/package.json"):
+            (self.tmp / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / rel, self.tmp / rel)
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -35,6 +38,10 @@ class VersionTools(unittest.TestCase):
         self.assertEqual(version.read_version(self.tmp), "0.3.0")
         self.assertIn('"0.3.0"', (self.tmp / "engine/buildinfo.go").read_text(encoding="utf-8"))
         self.assertIn("## 0.3.0", (self.tmp / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn('version = "0.3.0"', (self.tmp / "src-tauri/Cargo.toml").read_text(encoding="utf-8"))
+        self.assertIn('"version": "0.3.0"', (self.tmp / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
+        self.assertIn('"version": "0.3.0"', (self.tmp / "ui/package.json").read_text(encoding="utf-8"))
+        self.assertEqual(version.read_version(self.tmp), "0.3.0")
 
     def test_refuses_same_or_lower(self):
         for v in ("0.2.0", "0.1.9", "0.0.1"):
