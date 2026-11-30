@@ -8,7 +8,7 @@ from pathlib import Path
 SEMVER = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
 REQUIRED = ["LICENSE", "README.md", "CONTRIBUTING.md", "CHANGELOG.md", "VERSION", ".gitattributes",
             "docs/SPEC.md", "docs/BACKLOG.md", "docs/ADR.md", "docs/SPRINT-PLAN.md",
-            "docs/RELEASE-POLICY.md", "scripts/version.py", "src-tauri/Cargo.toml", "src-tauri/src/engine.rs", "engine/serve.go", "src-tauri/tauri.conf.json", "src-tauri/icons/icon.ico", "ui/package.json", "ui/src/tokens.css", "engine/buildinfo.go", "docs/TEST-PLAN.md", "docs/design/tokens.json"]
+            "docs/RELEASE-POLICY.md", "scripts/version.py", "src-tauri/Cargo.toml", "src-tauri/tauri.bundle.conf.json", "scripts/installer-smoke.ps1", "src-tauri/src/engine.rs", "engine/serve.go", "src-tauri/tauri.conf.json", "src-tauri/icons/icon.ico", "ui/package.json", "ui/src/tokens.css", "engine/buildinfo.go", "docs/TEST-PLAN.md", "docs/design/tokens.json"]
 LINK = re.compile(r"\]\(([^)#:]+)(#[^)]*)?\)")
 
 
