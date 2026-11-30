@@ -84,3 +84,44 @@ jobs:
       - name: Tests on Windows (informational)
         continue-on-error: true
         run: go test -count=1 ./...
+  ui:
+    name: UI checks and e2e (ubuntu)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # No lockfile yet: the first CI run creates one (uploaded below), patch 0005 commits it.
+      - run: npm install --no-audit --no-fund
+      - name: Tokens are up to date
+        run: node scripts/gen-tokens.mjs --check
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - name: Build with the Build ID
+        run: |
+          CH=staging
+          [ "${{ github.ref_name }}" = "main" ] && CH=stable
+          SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          export BUILD_ID="$(python ../scripts/version.py build-id --build ${{ github.run_number }} --commit $SHA --channel $CH)"
+          npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-e2e-report-${{ github.run_number }}
+          path: |
+            ui/playwright-report
+            ui/test-results
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-package-lock
+          path: ui/package-lock.json
