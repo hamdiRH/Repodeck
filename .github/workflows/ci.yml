@@ -178,22 +178,30 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "dist-app/repodeck.exe" -PassThru
-          Start-Sleep -Seconds 8
-          if ($p.HasExited) { throw "Repodeck closed early with code $($p.ExitCode)" }
-          $e = Get-Process -Name "repodeck-engine" -ErrorAction SilentlyContinue
-          if (-not $e) { throw "The engine is not running" }
-          Write-Output "Repodeck and its engine are running"
-          Stop-Process -Id $p.Id -Force
-          Start-Sleep -Seconds 3
-          if (Get-Process -Name "repodeck-engine" -ErrorAction SilentlyContinue) { throw "The engine kept running after the app was stopped" }
-          Write-Output "The engine stopped with the app"
+          $log = Join-Path $env:RUNNER_TEMP "repodeck-startup.log"
+          $env:REPODECK_STARTUP_LOG = $log
+          pwsh scripts/app-smoke.ps1 -App "dist-app/repodeck.exe" -Log $log
+      - name: Cache Tauri installer tools
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\tauri
+          key: tauri-installer-tools-${{ runner.os }}-v1
       - name: Build the Setup installer (per user, NSIS)
         shell: bash
         run: |
           VER="$(python scripts/version.py show)"
           SHA="${{ github.event.pull_request.head.sha || github.sha }}"
-          npm exec --prefix ui -- tauri build --bundles nsis --config src-tauri/tauri.bundle.conf.json
+          npm exec --prefix ui -- tauri --version
+          # Tauri downloads NSIS tools from GitHub at build time. A bad download gives
+          # "hash mismatch of downloaded file". It is usually temporary, so clear the tools and try again.
+          built=0
+          for attempt in 1 2 3 4 5; do
+            if npm exec --prefix ui -- tauri build --bundles nsis --config src-tauri/tauri.bundle.conf.json; then built=1; break; fi
+            echo "::warning::Installer build failed (attempt $attempt of 5). Clearing the downloaded tools and trying again."
+            rm -rf "$LOCALAPPDATA/tauri"
+            sleep $((attempt * 15))
+          done
+          [ "$built" = "1" ] || exit 1
           mkdir -p dist-setup
           cp src-tauri/target/release/bundle/nsis/*-setup.exe "dist-setup/Repodeck-Setup-v${VER}-build${{ github.run_number }}-${SHA:0:7}.exe"
           ls -la dist-setup

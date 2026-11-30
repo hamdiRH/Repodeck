@@ -22,4 +22,6 @@
 - test: engine API contract tests (Go), engine client unit tests, e2e against the real engine, Rust tests that start and stop the real engine
 - feat(installer): Setup installer (NSIS) that installs for the current user with no admin rights, includes the engine, installs WebView2 if missing, languages English, French, Arabic
 - ci: builds the Setup installer, names it with the Build ID, and smoke-tests silent install, start, stop and uninstall (informational for now)
+- fix(app): start the engine in main() before the window is created, so it does not depend on the web view; REPODECK_STARTUP_LOG writes what happened
+- fix(ci): retry the installer build (Tauri's tool download can fail with a hash mismatch), cache the tools; smoke tests wait up to 25 seconds and print what they saw
 - test: version tool tests, Build ID tests in Go, VERSION must match the engine default
