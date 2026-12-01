@@ -71,6 +71,21 @@ def write_version(new: str, root: Path = ROOT) -> None:
         if n != 1:
             raise ValueError("could not find the version in ui/package.json")
         pkg.write_text(text, encoding="utf-8")
+    lock = root / "ui" / "package-lock.json"
+    if lock.is_file():
+        text = lock.read_text(encoding="utf-8")
+        # the version appears twice: at the top and in packages[""], right after the package name
+        text, n = re.subn(r'("name"\s*:\s*"repodeck-ui",\s*"version"\s*:\s*)"[^"]*"', rf'\1"{new}"', text)
+        if n != 2:
+            raise ValueError("could not find the version twice in ui/package-lock.json")
+        lock.write_text(text, encoding="utf-8")
+    clock = root / "src-tauri" / "Cargo.lock"
+    if clock.is_file():
+        text = clock.read_text(encoding="utf-8")
+        text, n = re.subn(r'(name = "repodeck"\nversion = )"[^"]*"', rf'\1"{new}"', text)
+        if n != 1:
+            raise ValueError("could not find the repodeck entry in src-tauri/Cargo.lock")
+        clock.write_text(text, encoding="utf-8")
     log = root / "CHANGELOG.md"
     if log.is_file():
         text = log.read_text(encoding="utf-8")

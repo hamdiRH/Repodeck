@@ -102,8 +102,8 @@ jobs:
         with:
           go-version-file: engine/go.mod
           cache: false
-      # No lockfile yet: the first CI run creates one (uploaded below), a later patch commits it.
-      - run: npm install --no-audit --no-fund
+      # package-lock.json is committed: npm ci installs exactly those versions and fails if package.json differs.
+      - run: npm ci --no-audit --no-fund
       - name: Tokens are up to date
         run: node scripts/gen-tokens.mjs --check
       - run: npm run typecheck
@@ -125,10 +125,6 @@ jobs:
             ui/playwright-report
             ui/test-results
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ui-package-lock
-          path: ui/package-lock.json
   app-windows:
     name: Desktop app build (windows)
     runs-on: windows-latest
@@ -152,7 +148,7 @@ jobs:
           [ "${{ github.ref_name }}" = "main" ] && CH=stable
           SHA="${{ github.event.pull_request.head.sha || github.sha }}"
           export BUILD_ID="$(python ../scripts/version.py build-id --build ${{ github.run_number }} --commit $SHA --channel $CH)"
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build
       - name: Build the engine (console program, started hidden by the app)
         shell: bash
@@ -173,7 +169,7 @@ jobs:
         shell: bash
         env:
           REPODECK_ENGINE_BIN: ${{ github.workspace }}/dist-app/repodeck-engine.exe
-        run: cargo test --release --manifest-path src-tauri/Cargo.toml
+        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
       - name: Smoke test, the app starts its engine and stops it again (informational)
         continue-on-error: true
         shell: pwsh
@@ -240,8 +236,3 @@ jobs:
         with:
           name: repodeck-windows-app-${{ github.run_number }}
           path: dist-app/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cargo-lock
-          path: src-tauri/Cargo.lock
-          if-no-files-found: warn

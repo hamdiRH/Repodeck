@@ -8,7 +8,7 @@ from pathlib import Path
 SEMVER = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
 REQUIRED = ["LICENSE", "README.md", "CONTRIBUTING.md", "CHANGELOG.md", "VERSION", ".gitattributes",
             "docs/SPEC.md", "docs/BACKLOG.md", "docs/ADR.md", "docs/SPRINT-PLAN.md",
-            "docs/RELEASE-POLICY.md", "scripts/version.py", "src-tauri/Cargo.toml", "src-tauri/tauri.bundle.conf.json", "scripts/installer-smoke.ps1", "scripts/app-smoke.ps1", "scripts/portable-smoke.ps1", "src-tauri/src/engine.rs", "engine/serve.go", "src-tauri/tauri.conf.json", "src-tauri/icons/icon.ico", "ui/package.json", "ui/src/tokens.css", "engine/buildinfo.go", "docs/TEST-PLAN.md", "docs/design/tokens.json"]
+            "docs/RELEASE-POLICY.md", "scripts/version.py", "src-tauri/Cargo.toml", "src-tauri/tauri.bundle.conf.json", "scripts/installer-smoke.ps1", "scripts/app-smoke.ps1", "scripts/portable-smoke.ps1", "src-tauri/src/engine.rs", "engine/serve.go", "src-tauri/tauri.conf.json", "src-tauri/icons/icon.ico", "ui/package.json", "ui/package-lock.json", "src-tauri/Cargo.lock", "ui/src/tokens.css", "engine/buildinfo.go", "docs/TEST-PLAN.md", "docs/design/tokens.json"]
 LINK = re.compile(r"\]\(([^)#:]+)(#[^)]*)?\)")
 
 
@@ -31,7 +31,9 @@ def check(root: Path) -> list[str]:
             errors.append(f"engine/buildinfo.go version {m.group(1) if m else None!r} differs from VERSION {version!r}")
     for rel, pattern in (("src-tauri/Cargo.toml", r'(?m)^version\s*=\s*"([^"]*)"'),
                          ("src-tauri/tauri.conf.json", r'"version"\s*:\s*"([^"]*)"'),
-                         ("ui/package.json", r'"version"\s*:\s*"([^"]*)"')):
+                         ("ui/package.json", r'"version"\s*:\s*"([^"]*)"'),
+                         ("ui/package-lock.json", r'"name"\s*:\s*"repodeck-ui",\s*"version"\s*:\s*"([^"]*)"'),
+                         ("src-tauri/Cargo.lock", r'name = "repodeck"\nversion = "([^"]*)"')):
         f = root / rel
         if f.is_file() and version:
             m = re.search(pattern, f.read_text(encoding="utf-8"))
