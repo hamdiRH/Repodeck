@@ -1,6 +1,8 @@
 /** Typed client for the Go engine (the local API). The engine address and token never leave this computer. */
 
-export type EngineConn = { baseUrl: string; token: string }
+export type InstallKind = 'setup' | 'portable'
+/** `kind` is only there inside the desktop window: it says which update file this install needs. */
+export type EngineConn = { baseUrl: string; token: string; kind?: InstallKind }
 
 export type EngineState = {
   version: string
@@ -22,8 +24,9 @@ const TOKEN = /^[0-9a-zA-Z_-]{8,128}$/
 
 export function validConn(c: unknown): c is EngineConn {
   if (!c || typeof c !== 'object') return false
-  const { baseUrl, token } = c as Record<string, unknown>
-  return typeof baseUrl === 'string' && LOOPBACK.test(baseUrl) && typeof token === 'string' && TOKEN.test(token)
+  const { baseUrl, token, kind } = c as Record<string, unknown>
+  const kindOk = kind === undefined || kind === 'setup' || kind === 'portable'
+  return typeof baseUrl === 'string' && LOOPBACK.test(baseUrl) && typeof token === 'string' && TOKEN.test(token) && kindOk
 }
 
 export type Discovery = { conn: EngineConn | null; reason: string }

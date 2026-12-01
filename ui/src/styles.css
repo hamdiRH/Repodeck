@@ -31,6 +31,12 @@ button { font: inherit; color: inherit; }
 .engine-row .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--subtle); }
 .engine-row .dot.connected { background: var(--success); }
 .engine-row .dot.offline { background: var(--warning); }
+.update-card { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; padding: 12px; border-radius: var(--radius-3); background: var(--info-bg); border: 1px solid var(--border); font-size: 12.5px; }
+.update-card strong { font-size: 13px; }
+.update-card .muted { color: var(--muted); }
+.btn-primary { height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-2); background: var(--primary); color: #fff; font-weight: 500; cursor: pointer; }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-primary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 .theme-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; color: var(--muted); font-size: 12.5px; }
 .theme-toggle { height: 24px; padding: 0 10px; border-radius: 99px; border: 0; background: var(--info-bg); color: var(--info); font-size: 12.5px; font-weight: 500; cursor: pointer; }
 
