@@ -1,0 +1,30 @@
+import sys,subprocess
+from playwright.sync_api import sync_playwright
+url,d=sys.argv[1:]
+with sync_playwright() as p:
+    b=p.chromium.launch(); g=b.new_page(viewport={'width':1600,'height':900}); errs=[]; asked=[]
+    g.on('pageerror',lambda e:errs.append(str(e))); g.on('dialog',lambda x:(asked.append(x.message),x.accept())); g.goto(url)
+    g.click('#tprojects'); g.fill('#folders',d+'/Projects'); g.click('#scan'); g.click('#repos button.name'); g.wait_for_selector('.commit.wip')
+    repo=g.evaluate('D.path'); git=lambda *a: subprocess.check_output(['git','-C',repo,*a]).decode()
+    idle=lambda: (g.wait_for_timeout(150), g.wait_for_function('D && !D.busy && D.view'))
+    st=lambda: git('status','--porcelain','-uall')
+    start=st(); print('start',repr(start))
+    g.screenshot(path='/tmp/c-changes.png')
+    g.click('.file .drop >> nth=0'); idle(); print('one discarded',repr(st()))
+    g.click('.dhead button:has-text("Undo")'); idle(); print('restored',st()==start)
+    g.click('.filetools button:has-text("Discard all")'); idle(); print('all',repr(st()))
+    g.click('.dhead button:has-text("Undo")'); idle(); print('restored',st()==start)
+    patch=git('diff'); g.click('.filetools button:has-text("Discard all")'); idle()
+    open(d+'/x.patch','w').write(patch)
+    with g.expect_file_chooser() as fc: g.click('.filetools button:has-text("Apply patch")')
+    fc.value.set_files(d+'/x.patch'); g.click('.diffhead button:has-text("Apply this patch")'); g.wait_for_function('D && D.view.changes.length>0'); idle(); print('patched',repr(st()))
+    open(d+'/bad.patch','w').write('garbage\n')
+    with g.expect_file_chooser() as fc: g.click('.filetools button:has-text("Apply patch")')
+    fc.value.set_files(d+'/bad.patch'); g.wait_for_selector('.problem'); print(g.inner_text('.problem').replace('\n',' | '))
+    g.click('.problem button:has-text("Dismiss")')
+    g.fill('.side input[aria-label="Title"]','from patch'); g.click('.side button:has-text("Commit") >> nth=0'); idle()
+    g.click('.dhead button:has-text("Undo")'); idle(); print('commit undone, title back:',g.input_value('.side input[aria-label="Title"]'))
+    for m in asked: print('ASK',m.replace('\n',' / '))
+    g.screenshot(path='/tmp/c-after.png')
+    g.set_viewport_size({'width':420,'height':800}); g.wait_for_timeout(200); print('narrow overflow',g.evaluate('drawer.scrollWidth-drawer.clientWidth'))
+    print('errors',errs); g.evaluate('drawer.close()'); g.click('#quit'); g.wait_for_timeout(700); b.close()

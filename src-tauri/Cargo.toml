@@ -1,0 +1,24 @@
+[package]
+name = "repodeck"
+version = "0.2.0"
+description = "Manage many GitHub accounts and Git projects on one Windows PC"
+edition = "2021"
+license = "MIT"
+rust-version = "1.77"
+
+[features]
+# Portable build: the engine is built into this program and unpacked next to it.
+embed-engine = []
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

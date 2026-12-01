@@ -1,0 +1,79 @@
+name: Release
+# Publishes a GitHub Release from a CI run that already passed on main. It does not rebuild anything:
+# the files you tested are the files that ship. Needs the secret UPDATE_SIGNING_KEY (see docs/RELEASE-POLICY.md).
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID of a green CI run on main (the last number in the run's address)"
+        required: true
+        type: string
+      dry_run:
+        description: "Dry run: do everything except publishing, and keep the files as an artifact to look at (recommended first)"
+        required: true
+        type: boolean
+        default: true
+permissions:
+  contents: write
+  actions: read
+env:
+  PYTHONUTF8: "1"
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  release:
+    name: Publish the release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that the CI run is green and from main
+        id: ci
+        run: |
+          json="$(gh run view "${{ inputs.run_id }}" --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha,workflowName)"
+          echo "$json"
+          [ "$(echo "$json" | jq -r .workflowName)" = "CI" ] || { echo "::error::That run is not a CI run"; exit 1; }
+          [ "$(echo "$json" | jq -r .conclusion)" = "success" ] || { echo "::error::That CI run is not green"; exit 1; }
+          [ "$(echo "$json" | jq -r .headBranch)" = "main" ] || { echo "::error::That CI run is not from main. Releases come from main only"; exit 1; }
+          echo "sha=$(echo "$json" | jq -r .headSha)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ci.outputs.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: engine/go.mod
+          cache: false
+      - name: Download the tested build files
+        run: |
+          gh run download "${{ inputs.run_id }}" --repo "$GITHUB_REPOSITORY" --pattern 'repodeck-setup-*' --pattern 'repodeck-portable-*' --dir dl
+          ls -R dl
+      - name: Sign and check update.json
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          [ -n "$UPDATE_SIGNING_KEY" ] || { echo "::error::The secret UPDATE_SIGNING_KEY is not set"; exit 1; }
+          VER="$(python scripts/version.py show)"
+          mkdir -p out
+          cp dl/*/*.exe out/
+          [ "$(ls out/Repodeck-Setup-v${VER}-*.exe | wc -l)" = "1" ] || { echo "::error::Expected exactly one Setup file for v$VER"; exit 1; }
+          [ "$(ls out/Repodeck-Portable-v${VER}-*.exe | wc -l)" = "1" ] || { echo "::error::Expected exactly one Portable file for v$VER"; exit 1; }
+          python scripts/changelog_section.py "$VER" > notes.md
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/"
+          (cd engine && go run ./cmd/updatesign make --version "$VER" \
+            --setup "../$(ls out/Repodeck-Setup-v${VER}-*.exe)" --portable "../$(ls out/Repodeck-Portable-v${VER}-*.exe)" \
+            --notes ../notes.md --base "$BASE" --out ../out/update.json)
+          # the public key inside the app must match the key that just signed
+          (cd engine && go run ./cmd/updatesign verify --pub-file update-pubkey.txt --manifest ../out/update.json)
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          ls -la out
+      - name: Dry run, keep the files to look at
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-preview-v${{ env.VER }}
+          path: out/
+      - name: Create the release
+        if: ${{ !inputs.dry_run }}
+        run: |
+          gh release create "v${VER}" out/* --repo "$GITHUB_REPOSITORY" --target "${{ steps.ci.outputs.sha }}" \
+            --title "Repodeck v${VER}" --notes-file notes.md --latest

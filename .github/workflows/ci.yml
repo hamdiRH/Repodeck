@@ -1,0 +1,238 @@
+name: CI
+on:
+  pull_request:
+    branches: [staging, main]
+  push:
+    branches: [staging, main]
+env:
+  PYTHONUTF8: "1"
+jobs:
+  repo-checks:
+    name: Repo checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check repository files
+        run: python scripts/check_repo.py
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+  engine-linux:
+    name: Engine tests (ubuntu)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: engine/go.mod
+          cache: false
+      - name: Format check
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+  engine-windows:
+    name: Engine build (windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: engine/go.mod
+          cache: false
+      - run: go vet ./...
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build ID
+        id: bid
+        shell: bash
+        run: |
+          CH=staging
+          [ "${{ github.ref_name }}" = "main" ] && CH=stable
+          SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          echo "flags=$(python ../scripts/version.py ldflags --build ${{ github.run_number }} --commit $SHA --channel $CH)" >> "$GITHUB_OUTPUT"
+          echo "sha=${SHA:0:7}" >> "$GITHUB_OUTPUT"
+          echo "channel=$CH" >> "$GITHUB_OUTPUT"
+          python ../scripts/version.py build-id --build ${{ github.run_number }} --commit $SHA --channel $CH
+      - name: Build
+        run: go build -trimpath -ldflags "-H=windowsgui -s -w ${{ steps.bid.outputs.flags }}" -o ../dist/engine.exe .
+      - name: Check the Build ID is inside the exe
+        shell: python
+        run: |
+          data = open("../dist/engine.exe", "rb").read()
+          for needle in ("${{ steps.bid.outputs.sha }}", "${{ steps.bid.outputs.channel }}", "${{ github.run_number }}"):
+              assert needle.encode() in data, f"{needle} not found in engine.exe"
+          print("Build ID found in engine.exe")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-windows-build-${{ github.run_number }}
+          path: dist/engine.exe
+      # Known risk: some MVP tests use Unix tools and never ran on Windows.
+      # Results are shown but do not block yet. Fixed in the engine port (S3-05).
+      - name: Tests on Windows (informational)
+        continue-on-error: true
+        run: go test -count=1 ./...
+  ui:
+    name: UI checks and e2e (ubuntu)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5 # the e2e tests build and run the real engine
+        with:
+          go-version-file: engine/go.mod
+          cache: false
+      # package-lock.json is committed: npm ci installs exactly those versions and fails if package.json differs.
+      - run: npm ci --no-audit --no-fund
+      - name: Tokens are up to date
+        run: node scripts/gen-tokens.mjs --check
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - name: Build with the Build ID
+        run: |
+          CH=staging
+          [ "${{ github.ref_name }}" = "main" ] && CH=stable
+          SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          export BUILD_ID="$(python ../scripts/version.py build-id --build ${{ github.run_number }} --commit $SHA --channel $CH)"
+          npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-e2e-report-${{ github.run_number }}
+          path: |
+            ui/playwright-report
+            ui/test-results
+          if-no-files-found: ignore
+  app-windows:
+    name: Desktop app build (windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: engine/go.mod
+          cache: false
+      - name: Build the UI with the Build ID
+        shell: bash
+        working-directory: ui
+        run: |
+          CH=staging
+          [ "${{ github.ref_name }}" = "main" ] && CH=stable
+          SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          export BUILD_ID="$(python ../scripts/version.py build-id --build ${{ github.run_number }} --commit $SHA --channel $CH)"
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Build the engine (console program, started hidden by the app)
+        shell: bash
+        run: |
+          CH=staging
+          [ "${{ github.ref_name }}" = "main" ] && CH=stable
+          SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          FLAGS="$(python scripts/version.py ldflags --build ${{ github.run_number }} --commit $SHA --channel $CH)"
+          mkdir -p dist-app
+          (cd engine && go build -trimpath -ldflags "-s -w $FLAGS" -o ../dist-app/repodeck-engine.exe .)
+      - name: Build the desktop app (Tauri 2, no installer yet)
+        shell: bash
+        run: |
+          rustc --version
+          npm exec --prefix ui -- tauri build --no-bundle
+          cp src-tauri/target/release/repodeck.exe dist-app/repodeck.exe
+      - name: Rust tests, including the real engine start and stop
+        shell: bash
+        env:
+          REPODECK_ENGINE_BIN: ${{ github.workspace }}/dist-app/repodeck-engine.exe
+        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
+      - name: Smoke test, the app starts its engine and stops it again (informational)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "repodeck-startup.log"
+          $env:REPODECK_STARTUP_LOG = $log
+          pwsh scripts/app-smoke.ps1 -App "dist-app/repodeck.exe" -Log $log
+      - name: Cache Tauri installer tools
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\tauri
+          key: tauri-installer-tools-${{ runner.os }}-v1
+      - name: Build the Setup installer (per user, NSIS)
+        shell: bash
+        run: |
+          VER="$(python scripts/version.py show)"
+          SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          npm exec --prefix ui -- tauri --version
+          # Tauri downloads NSIS tools from GitHub at build time. A bad download gives
+          # "hash mismatch of downloaded file". It is usually temporary, so clear the tools and try again.
+          built=0
+          for attempt in 1 2 3 4 5; do
+            if npm exec --prefix ui -- tauri build --bundles nsis --config src-tauri/tauri.bundle.conf.json; then built=1; break; fi
+            echo "::warning::Installer build failed (attempt $attempt of 5). Clearing the downloaded tools and trying again."
+            rm -rf "$LOCALAPPDATA/tauri"
+            sleep $((attempt * 15))
+          done
+          [ "$built" = "1" ] || exit 1
+          mkdir -p dist-setup
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "dist-setup/Repodeck-Setup-v${VER}-build${{ github.run_number }}-${SHA:0:7}.exe"
+          ls -la dist-setup
+      - name: Setup installer smoke test, install then start then uninstall (informational)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem dist-setup -Filter "Repodeck-Setup-*.exe" | Select-Object -First 1
+          pwsh scripts/installer-smoke.ps1 -Installer $f.FullName
+      - name: Build the Portable app (one file, the engine is built into it)
+        shell: bash
+        env:
+          REPODECK_ENGINE_FILE: ${{ github.workspace }}/dist-app/repodeck-engine.exe
+        run: |
+          VER="$(python scripts/version.py show)"
+          SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          npm exec --prefix ui -- tauri build --no-bundle --features embed-engine
+          mkdir -p dist-portable
+          cp src-tauri/target/release/repodeck.exe "dist-portable/Repodeck-Portable-v${VER}-build${{ github.run_number }}-${SHA:0:7}.exe"
+          ls -la dist-portable
+      - name: Portable smoke test, unpack, start, keep data next to the file (informational)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem dist-portable -Filter "Repodeck-Portable-*.exe" | Select-Object -First 1
+          pwsh scripts/portable-smoke.ps1 -Portable $f.FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repodeck-portable-${{ github.run_number }}
+          path: dist-portable/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repodeck-setup-${{ github.run_number }}
+          path: dist-setup/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repodeck-windows-app-${{ github.run_number }}
+          path: dist-app/
