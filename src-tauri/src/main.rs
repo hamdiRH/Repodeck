@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod engine;
+mod updater;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -15,9 +16,41 @@ static EMBEDDED_ENGINE: &[u8] = include_bytes!(env!("REPODECK_ENGINE_FILE"));
 #[tauri::command]
 fn engine_info(state: tauri::State<'_, engine::EngineState>) -> Result<String, String> {
     match &*state.0.lock().map_err(|_| "engine state is locked".to_string())? {
-        Ok(e) => Ok(e.info_json()),
+        Ok(e) => Ok(e.info_json(updater::install_kind())),
         Err(message) => Err(message.clone()),
     }
+}
+
+/// The window asks for this after the engine has downloaded and verified an update (see ui/src/api/update.ts).
+/// Setup: starts the new installer silently and closes. Portable: replaces this file with the new one, starts it, and closes.
+/// On success this does not return, because the program ends. It returns text only when something went wrong.
+#[tauri::command]
+fn install_update(path: String) -> Result<(), String> {
+    let kind = updater::install_kind();
+    let file = PathBuf::from(path);
+    updater::check_update_file(&file, kind)?;
+    let exe = std::env::current_exe().map_err(|e| format!("cannot find this program: {e}"))?;
+    startup_log(&format!("update: installing {} ({kind})", file.display()));
+    let mut cmd = if kind == "portable" {
+        updater::swap_portable(&exe, &file)?;
+        std::process::Command::new(&exe)
+    } else {
+        let mut c = std::process::Command::new(&file);
+        c.args(updater::SETUP_ARGS);
+        c
+    };
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // not tied to this program and without a console window: it must outlive us
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
+    }
+    cmd.spawn().map_err(|e| format!("cannot start the update: {e}"))?;
+    // The engine stops by itself when this program ends (its input closes).
+    std::process::exit(0)
 }
 
 /// Writes one line to the file named by REPODECK_STARTUP_LOG, when that variable is set (CI uses it to see what happened).
@@ -56,6 +89,11 @@ fn start_engine(exe: &std::path::Path) -> Result<engine::Engine, String> {
 
 fn main() {
     startup_log("main: started");
+    if cfg!(feature = "embed-engine") {
+        if let Ok(exe) = std::env::current_exe() {
+            updater::cleanup_after_swap(&exe); // what a Portable update left behind
+        }
+    }
     // The engine is started before the window exists, so it does not depend on the web view being ready.
     let started = std::env::current_exe()
         .map_err(|e| format!("cannot find this program: {e}"))
@@ -67,7 +105,7 @@ fn main() {
 
     tauri::Builder::default()
         .manage(engine::EngineState(Mutex::new(started)))
-        .invoke_handler(tauri::generate_handler![engine_info])
+        .invoke_handler(tauri::generate_handler![engine_info, install_update])
         .run(tauri::generate_context!())
         .expect("error while running Repodeck");
 }
