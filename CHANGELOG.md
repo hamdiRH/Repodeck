@@ -28,3 +28,5 @@
 - feat(portable): Portable app, one file that runs from any folder. The engine is built into it and unpacked to `Repodeck-data/engine` next to the file; settings live in `Repodeck-data` too (falls back to the user folder if the folder is read-only). Git credentials and gh sign-in stay in Windows
 - feat(engine): `--data-dir` (or `REPODECK_DATA_DIR`) moves all engine settings to a folder; only valid with `--serve` and an absolute path
 - ci: builds `Repodeck-Portable-v<VER>-build<N>-<sha7>.exe`, smoke-tests it (informational) and uploads it
+
+- build: commit package-lock.json and Cargo.lock; CI uses `npm ci` and `cargo test --locked`, so builds use exactly the same versions every time; version.py and the repo check keep the lock files' version in step

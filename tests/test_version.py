@@ -16,7 +16,7 @@ class VersionTools(unittest.TestCase):
         shutil.copy(ROOT / "VERSION", self.tmp / "VERSION")
         shutil.copy(ROOT / "CHANGELOG.md", self.tmp / "CHANGELOG.md")
         shutil.copy(ROOT / "engine/buildinfo.go", self.tmp / "engine/buildinfo.go")
-        for rel in ("src-tauri/Cargo.toml", "src-tauri/tauri.conf.json", "ui/package.json"):
+        for rel in ("src-tauri/Cargo.toml", "src-tauri/tauri.conf.json", "ui/package.json", "ui/package-lock.json", "src-tauri/Cargo.lock"):
             (self.tmp / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.tmp / rel)
 
@@ -41,6 +41,9 @@ class VersionTools(unittest.TestCase):
         self.assertIn('version = "0.3.0"', (self.tmp / "src-tauri/Cargo.toml").read_text(encoding="utf-8"))
         self.assertIn('"version": "0.3.0"', (self.tmp / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
         self.assertIn('"version": "0.3.0"', (self.tmp / "ui/package.json").read_text(encoding="utf-8"))
+        lock = (self.tmp / "ui/package-lock.json").read_text(encoding="utf-8")
+        self.assertEqual(lock.count('"version": "0.3.0"'), 2, "both package-lock versions must follow")
+        self.assertIn('name = "repodeck"\nversion = "0.3.0"', (self.tmp / "src-tauri/Cargo.lock").read_text(encoding="utf-8"))
         self.assertEqual(version.read_version(self.tmp), "0.3.0")
 
     def test_refuses_same_or_lower(self):
