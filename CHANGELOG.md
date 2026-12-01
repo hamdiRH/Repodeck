@@ -30,3 +30,7 @@
 - ci: builds `Repodeck-Portable-v<VER>-build<N>-<sha7>.exe`, smoke-tests it (informational) and uploads it
 
 - build: commit package-lock.json and Cargo.lock; CI uses `npm ci` and `cargo test --locked`, so builds use exactly the same versions every time; version.py and the repo check keep the lock files' version in step
+- feat(update): signed updates. `update.json` carries the version, notes and for Setup and Portable the file name, address, size and SHA-256, signed with our own Ed25519 key. The engine checks the signature, accepts only files from this repository's releases, never goes to a lower version, and keeps a download only when size and SHA-256 match
+- feat(engine): `update-check` and `update-download` API calls (token protected, the caller never gives an address). Local dev builds do not check. The public key file is empty until you make the key, and then the app says updates are not switched on yet
+- feat(release): `updatesign` tool (keygen, make, verify) and a manual Release workflow that publishes a green main CI run as a GitHub Release with the signed update.json; it refuses when the public key in the app does not match
+- test: update package, signing tool, engine API and release workflow tests
