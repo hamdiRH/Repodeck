@@ -263,8 +263,14 @@ mod tests {
 
     #[test]
     fn an_unwritable_place_gives_a_clear_error() {
-        let e = extract_embedded(b"x", Path::new("/proc/definitely/not/writable")).unwrap_err();
+        // A folder cannot be created inside a plain file: this fails on Windows and Linux alike.
+        let base = temp_dir("unwritable");
+        std::fs::create_dir_all(&base).unwrap();
+        let file = base.join("plain-file");
+        std::fs::write(&file, b"x").unwrap();
+        let e = extract_embedded(b"x", &file.join("engine")).unwrap_err();
         assert!(e.contains("cannot"), "{e}");
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     // Runs only when REPODECK_ENGINE_BIN points at a real engine (CI sets it).
