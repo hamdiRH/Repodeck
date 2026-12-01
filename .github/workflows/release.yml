@@ -8,6 +8,11 @@ on:
         description: "ID of a green CI run on main (the last number in the run's address)"
         required: true
         type: string
+      dry_run:
+        description: "Dry run: do everything except publishing, and keep the files as an artifact to look at (recommended first)"
+        required: true
+        type: boolean
+        default: true
 permissions:
   contents: write
   actions: read
@@ -61,7 +66,14 @@ jobs:
           (cd engine && go run ./cmd/updatesign verify --pub-file update-pubkey.txt --manifest ../out/update.json)
           echo "VER=$VER" >> "$GITHUB_ENV"
           ls -la out
+      - name: Dry run, keep the files to look at
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-preview-v${{ env.VER }}
+          path: out/
       - name: Create the release
+        if: ${{ !inputs.dry_run }}
         run: |
           gh release create "v${VER}" out/* --repo "$GITHUB_REPOSITORY" --target "${{ steps.ci.outputs.sha }}" \
             --title "Repodeck v${VER}" --notes-file notes.md --latest

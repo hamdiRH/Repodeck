@@ -28,11 +28,33 @@ class ReleaseWorkflow(unittest.TestCase):
         self.assertIn("gh release create", REL)
         self.assertIn("out/update.json", REL)
 
+    def test_a_dry_run_signs_and_checks_but_does_not_publish(self):
+        self.assertIn("dry_run:", REL)
+        self.assertIn("if: ${{ inputs.dry_run }}", REL)
+        create = REL[REL.index("- name: Create the release"):]
+        self.assertIn("if: ${{ !inputs.dry_run }}", create.split("run:")[0])
+        # signing and the key check come before the dry-run branch, so a dry run proves they work
+        self.assertLess(REL.index("updatesign verify"), REL.index("if: ${{ inputs.dry_run }}"))
+
     def test_the_private_key_is_never_in_the_repo(self):
         pub = (ROOT / "engine/update-pubkey.txt").read_text(encoding="utf-8").strip()
         self.assertLess(len(pub), 64, "update-pubkey.txt must hold only the 44 character PUBLIC key (or be empty)")
         gi = (ROOT / ".gitignore").read_text(encoding="utf-8")
         self.assertIn("*.key", gi)
+
+
+class Rehearsal(unittest.TestCase):
+    DOC = (ROOT / "docs/RELEASE-REHEARSAL.md").read_text(encoding="utf-8")
+
+    def test_the_checklist_starts_with_a_dry_run_and_ends_with_a_real_update(self):
+        self.assertLess(self.DOC.index("dry run"), self.DOC.index("Update and restart"))
+        for word in ("Release", "update.json", "Portable", "Setup", "0.2.1"):
+            self.assertIn(word, self.DOC)
+
+    def test_the_readme_explains_install_and_updates(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for word in ("Setup", "Portable", "Releases", "SmartScreen"):
+            self.assertIn(word, readme)
 
 
 class AppSide(unittest.TestCase):

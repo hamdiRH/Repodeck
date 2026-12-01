@@ -37,4 +37,6 @@
 - feat(update): the release public key is built into the app, so updates are switched on. The key is read with or without its trailing `=`
 - feat(app): `install_update` window command. Setup starts the new installer silently (`/S /R /UPDATE`) and closes. Portable puts the new file in place of itself (the old one waits as `.old` and is removed at the next start) and starts it. The file must be named like our update files, sit in an `updates` folder and exist
 - feat(ui): update card in the sidebar. It checks when the engine is up and every 24 hours, shows "Update available", and one click downloads, verifies and restarts. A failed check is quiet; a failed download shows why and offers to try again
+- ci(release): dry run option (default on) that signs and checks everything, keeps the files as an artifact and publishes nothing
+- docs: release rehearsal checklist (build, sign, publish, install, update on a real PC), README install and update section
 
