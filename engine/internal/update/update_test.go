@@ -95,6 +95,23 @@ func TestKeysRoundTrip(t *testing.T) {
 	}
 }
 
+func TestKeysAcceptMissingPadding(t *testing.T) {
+	pubS, privS, _ := GenerateKey()
+	for _, k := range []string{pubS, strings.TrimRight(pubS, "="), " " + pubS + "\n"} {
+		if _, err := ParsePublicKey(k); err != nil {
+			t.Errorf("public key %q: %v", k, err)
+		}
+	}
+	for _, k := range []string{privS, strings.TrimRight(privS, "=")} {
+		if _, err := ParsePrivateKey(k); err != nil {
+			t.Errorf("private key %q: %v", k, err)
+		}
+	}
+	if _, err := ParsePublicKey(strings.TrimRight(pubS, "=")[:40]); err == nil {
+		t.Error("a cut key must be refused")
+	}
+}
+
 func TestCheckFindsANewerVersion(t *testing.T) {
 	f := newFixture(t, nil)
 	r, err := f.cfg.Check(context.Background(), "0.2.0", KindSetup)
