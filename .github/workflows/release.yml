@@ -33,13 +33,13 @@ jobs:
           [ "$(echo "$json" | jq -r .conclusion)" = "success" ] || { echo "::error::That CI run is not green"; exit 1; }
           [ "$(echo "$json" | jq -r .headBranch)" = "main" ] || { echo "::error::That CI run is not from main. Releases come from main only"; exit 1; }
           echo "sha=$(echo "$json" | jq -r .headSha)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ steps.ci.outputs.sha }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: engine/go.mod
           cache: false
@@ -55,20 +55,27 @@ jobs:
           VER="$(python scripts/version.py show)"
           mkdir -p out
           cp dl/*/*.exe out/
-          [ "$(ls out/Repodeck-Setup-v${VER}-*.exe | wc -l)" = "1" ] || { echo "::error::Expected exactly one Setup file for v$VER"; exit 1; }
-          [ "$(ls out/Repodeck-Portable-v${VER}-*.exe | wc -l)" = "1" ] || { echo "::error::Expected exactly one Portable file for v$VER"; exit 1; }
-          python scripts/changelog_section.py "$VER" > notes.md
+          # Full paths first: the commands below run from inside engine/, where "out/..." would not be found.
+          shopt -s nullglob
+          SETUPS=("$PWD"/out/Repodeck-Setup-v${VER}-*.exe)
+          PORTABLES=("$PWD"/out/Repodeck-Portable-v${VER}-*.exe)
+          [ "${#SETUPS[@]}" = "1" ] || { echo "::error::Expected exactly one Setup file for v$VER in the CI run, found ${#SETUPS[@]}"; ls -R dl; exit 1; }
+          [ "${#PORTABLES[@]}" = "1" ] || { echo "::error::Expected exactly one Portable file for v$VER in the CI run, found ${#PORTABLES[@]}"; ls -R dl; exit 1; }
+          SETUP="${SETUPS[0]}"
+          PORTABLE="${PORTABLES[0]}"
+          OUT="$PWD/out"
+          NOTES="$PWD/notes.md"
+          python scripts/changelog_section.py "$VER" > "$NOTES"
           BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/"
-          (cd engine && go run ./cmd/updatesign make --version "$VER" \
-            --setup "../$(ls out/Repodeck-Setup-v${VER}-*.exe)" --portable "../$(ls out/Repodeck-Portable-v${VER}-*.exe)" \
-            --notes ../notes.md --base "$BASE" --out ../out/update.json)
+          (cd engine && go run ./cmd/updatesign make --version "$VER" --setup "$SETUP" --portable "$PORTABLE" \
+            --notes "$NOTES" --base "$BASE" --out "$OUT/update.json")
           # the public key inside the app must match the key that just signed
-          (cd engine && go run ./cmd/updatesign verify --pub-file update-pubkey.txt --manifest ../out/update.json)
+          (cd engine && go run ./cmd/updatesign verify --pub-file update-pubkey.txt --manifest "$OUT/update.json")
           echo "VER=$VER" >> "$GITHUB_ENV"
           ls -la out
       - name: Dry run, keep the files to look at
         if: ${{ inputs.dry_run }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: release-preview-v${{ env.VER }}
           path: out/

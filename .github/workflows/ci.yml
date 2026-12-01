@@ -15,8 +15,8 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Check repository files
@@ -30,8 +30,8 @@ jobs:
       run:
         working-directory: engine
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: engine/go.mod
           cache: false
@@ -46,13 +46,13 @@ jobs:
       run:
         working-directory: engine
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: engine/go.mod
           cache: false
       - run: go vet ./...
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Build ID
@@ -75,7 +75,7 @@ jobs:
           for needle in ("${{ steps.bid.outputs.sha }}", "${{ steps.bid.outputs.channel }}", "${{ github.run_number }}"):
               assert needle.encode() in data, f"{needle} not found in engine.exe"
           print("Build ID found in engine.exe")
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: engine-windows-build-${{ github.run_number }}
           path: dist/engine.exe
@@ -91,14 +91,14 @@ jobs:
       run:
         working-directory: ui
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - uses: actions/setup-go@v5 # the e2e tests build and run the real engine
+      - uses: actions/setup-go@v6 # the e2e tests build and run the real engine
         with:
           go-version-file: engine/go.mod
           cache: false
@@ -117,7 +117,7 @@ jobs:
           npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: ui-e2e-report-${{ github.run_number }}
@@ -129,14 +129,14 @@ jobs:
     name: Desktop app build (windows)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: engine/go.mod
           cache: false
@@ -178,7 +178,7 @@ jobs:
           $env:REPODECK_STARTUP_LOG = $log
           pwsh scripts/app-smoke.ps1 -App "dist-app/repodeck.exe" -Log $log
       - name: Cache Tauri installer tools
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~\AppData\Local\tauri
           key: tauri-installer-tools-${{ runner.os }}-v1
@@ -224,15 +224,15 @@ jobs:
         run: |
           $f = Get-ChildItem dist-portable -Filter "Repodeck-Portable-*.exe" | Select-Object -First 1
           pwsh scripts/portable-smoke.ps1 -Portable $f.FullName
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: repodeck-portable-${{ github.run_number }}
           path: dist-portable/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: repodeck-setup-${{ github.run_number }}
           path: dist-setup/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: repodeck-windows-app-${{ github.run_number }}
           path: dist-app/
