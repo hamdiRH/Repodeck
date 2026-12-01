@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -156,5 +158,51 @@ func TestCORS(t *testing.T) {
 	// no Origin (the engine called by a program, not a page) is fine
 	if res, _ = httpDo(t, "POST", srv.URL+"/api/state", map[string]string{"X-Token": "tok"}, "{}"); res.StatusCode != 200 {
 		t.Errorf("no origin = %d", res.StatusCode)
+	}
+}
+
+func TestDataDirFlag(t *testing.T) {
+	dir := t.TempDir()
+	o, err := parseServeFlags([]string{"--serve", "--data-dir", dir})
+	if err != nil || o.dataDir != dir {
+		t.Fatalf("data dir: %v %+v", err, o)
+	}
+	if _, err := parseServeFlags([]string{"--serve", "--data-dir", "relative/path"}); err == nil {
+		t.Fatal("a relative data dir must be refused")
+	}
+	if _, err := parseServeFlags([]string{"--data-dir", dir}); err == nil {
+		t.Fatal("--data-dir without --serve must be refused")
+	}
+	t.Setenv("REPODECK_DATA_DIR", dir)
+	if o, err := parseServeFlags([]string{"--serve"}); err != nil || o.dataDir != dir {
+		t.Fatalf("env var must work too: %v %+v", err, o)
+	}
+}
+
+func TestConfigLivesInTheDataDirWhenSet(t *testing.T) {
+	dir := t.TempDir()
+	home := t.TempDir()
+	for _, k := range []string{"HOME", "USERPROFILE", "APPDATA", "XDG_CONFIG_HOME"} {
+		t.Setenv(k, home)
+	}
+	old := dataDirOverride
+	dataDirOverride = dir
+	t.Cleanup(func() { dataDirOverride = old })
+	if got := configPath(); got != filepath.Join(dir, "config.json") {
+		t.Fatalf("configPath = %q", got)
+	}
+	if err := saveConfig(Config{Favorites: []string{"x"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "config.json")); err != nil {
+		t.Fatalf("config not in the data dir: %v", err)
+	}
+	entries, _ := os.ReadDir(home)
+	if len(entries) != 0 {
+		t.Fatalf("nothing may be written to the user folder, found %d entries", len(entries))
+	}
+	c, err := loadConfig()
+	if err != nil || len(c.Favorites) != 1 {
+		t.Fatalf("reload: %v %+v", err, c)
 	}
 }

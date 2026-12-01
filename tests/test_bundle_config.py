@@ -66,5 +66,30 @@ class BundleConfig(unittest.TestCase):
         self.assertLess(main.index("Engine::start"), main.index("tauri::Builder"))
 
 
+class PortableBuild(unittest.TestCase):
+    CARGO = (ROOT / "src-tauri/Cargo.toml").read_text(encoding="utf-8")
+    MAIN = (ROOT / "src-tauri/src/main.rs").read_text(encoding="utf-8")
+
+    def test_cargo_has_the_embed_feature_and_it_is_not_default(self):
+        self.assertIn("embed-engine = []", self.CARGO)
+        self.assertNotRegex(self.CARGO, r"default\s*=\s*\[[^\]]*embed-engine")
+
+    def test_main_embeds_the_engine_only_with_the_feature(self):
+        self.assertIn('#[cfg(feature = "embed-engine")]', self.MAIN)
+        self.assertIn("REPODECK_ENGINE_FILE", self.MAIN)
+
+    def test_ci_builds_the_portable_file_with_the_feature_and_names_it(self):
+        self.assertIn("--features embed-engine", CI)
+        self.assertIn("Repodeck-Portable-v${VER}-build${{ github.run_number }}-${SHA:0:7}.exe", CI)
+        self.assertIn("repodeck-portable-${{ github.run_number }}", CI)
+
+    def test_ci_runs_the_portable_smoke_test(self):
+        self.assertIn("scripts/portable-smoke.ps1", CI)
+
+    def test_smoke_scripts_accept_the_unpacked_engine_name(self):
+        for name in ("app-smoke.ps1", "portable-smoke.ps1"):
+            self.assertIn('repodeck-engine*', (ROOT / "scripts" / name).read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()
