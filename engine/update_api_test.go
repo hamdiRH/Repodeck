@@ -93,8 +93,11 @@ func TestUpdateCheckInADevBuildAndWithoutAKeyIsCalm(t *testing.T) {
 		t.Fatalf("dev: %v", m)
 	}
 	channel = "staging"
+	oldKey := updatePubKey
+	t.Cleanup(func() { updatePubKey = oldKey })
+	updatePubKey = "" // a build without a key
 	if _, m := callAPI(t, srv, "update-check", `{"kind":"setup"}`); m["enabled"] != false || !strings.Contains(m["reason"].(string), "not switched on") {
-		t.Fatalf("no key: %v", m) // update-pubkey.txt is empty in the repository until the key exists
+		t.Fatalf("no key: %v", m)
 	}
 }
 
@@ -141,6 +144,13 @@ func TestUpdateDownloadRefusesWhenNothingIsNewerOrBuildIsDev(t *testing.T) {
 	channel = "dev"
 	if code, _ := callAPI(t, srv, "update-download", `{"kind":"setup"}`); code != 400 {
 		t.Fatalf("dev build must refuse, got %d", code)
+	}
+}
+
+func TestTheReleaseKeyIsBuiltIn(t *testing.T) {
+	pub, err := update.ParsePublicKey(updatePubKey)
+	if err != nil || len(pub) != ed25519.PublicKeySize {
+		t.Fatalf("engine/update-pubkey.txt must hold the release public key: %v", err)
 	}
 }
 

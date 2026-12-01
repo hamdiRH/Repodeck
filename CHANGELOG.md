@@ -34,3 +34,7 @@
 - feat(engine): `update-check` and `update-download` API calls (token protected, the caller never gives an address). Local dev builds do not check. The public key file is empty until you make the key, and then the app says updates are not switched on yet
 - feat(release): `updatesign` tool (keygen, make, verify) and a manual Release workflow that publishes a green main CI run as a GitHub Release with the signed update.json; it refuses when the public key in the app does not match
 - test: update package, signing tool, engine API and release workflow tests
+- feat(update): the release public key is built into the app, so updates are switched on. The key is read with or without its trailing `=`
+- feat(app): `install_update` window command. Setup starts the new installer silently (`/S /R /UPDATE`) and closes. Portable puts the new file in place of itself (the old one waits as `.old` and is removed at the next start) and starts it. The file must be named like our update files, sit in an `updates` folder and exist
+- feat(ui): update card in the sidebar. It checks when the engine is up and every 24 hours, shows "Update available", and one click downloads, verifies and restarts. A failed check is quiet; a failed download shows why and offers to try again
+

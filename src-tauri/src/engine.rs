@@ -153,11 +153,11 @@ impl Engine {
         &self.ready
     }
 
-    /// What the window needs to call the engine, as JSON.
-    pub fn info_json(&self) -> String {
+    /// What the window needs to call the engine, as JSON. `kind` is "setup" or "portable" (it decides which update file to use).
+    pub fn info_json(&self, kind: &str) -> String {
         format!(
-            "{{\"baseUrl\":\"http://127.0.0.1:{}\",\"token\":\"{}\"}}",
-            self.ready.port, self.ready.token
+            "{{\"baseUrl\":\"http://127.0.0.1:{}\",\"token\":\"{}\",\"kind\":\"{}\"}}",
+            self.ready.port, self.ready.token, kind
         )
     }
 }
@@ -278,8 +278,9 @@ mod tests {
     fn starts_the_real_engine_answers_health_and_stops_it() {
         let Some(bin) = std::env::var_os("REPODECK_ENGINE_BIN") else { return };
         let engine = Engine::start(Path::new(&bin), Duration::from_secs(10), None).expect("engine starts");
-        let info = engine.info_json();
+        let info = engine.info_json("portable");
         assert!(info.contains("\"baseUrl\":\"http://127.0.0.1:"), "{info}");
+        assert!(info.contains("\"kind\":\"portable\"}"), "{info}");
         use std::io::{Read, Write};
         let mut s = std::net::TcpStream::connect(("127.0.0.1", engine.ready().port)).unwrap();
         let host = format!("127.0.0.1:{}", engine.ready().port);

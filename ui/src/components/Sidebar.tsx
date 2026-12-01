@@ -2,10 +2,12 @@ import { Mark } from './Mark'
 import { NAV, type PageId } from '../nav'
 import type { Theme } from '../theme'
 import type { EngineStatus } from '../useEngine'
+import type { UpdateState } from '../api/update'
+import { UpdateCard } from './UpdateCard'
 
-type Props = { page: PageId; onNavigate: (id: PageId) => void; theme: Theme; onToggleTheme: () => void; engine: EngineStatus }
+type Props = { page: PageId; onNavigate: (id: PageId) => void; theme: Theme; onToggleTheme: () => void; engine: EngineStatus; update: UpdateState; onUpdate: () => void }
 
-export function Sidebar({ page, onNavigate, theme, onToggleTheme, engine }: Props) {
+export function Sidebar({ page, onNavigate, theme, onToggleTheme, engine, update, onUpdate }: Props) {
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -29,6 +31,7 @@ export function Sidebar({ page, onNavigate, theme, onToggleTheme, engine }: Prop
         ))}
       </nav>
       <span className="spacer" />
+      <UpdateCard state={update} onApply={onUpdate} />
       <div className="engine-row" data-testid="engine-status" data-state={engine.kind} title={engine.kind === 'offline' ? engine.reason : undefined}>
         <span className={`dot ${engine.kind}`} aria-hidden="true" />
         {engine.kind === 'connected' ? 'Engine connected' : engine.kind === 'checking' ? 'Starting engine' : 'Engine not connected'}

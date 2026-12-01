@@ -77,13 +77,18 @@ func GenerateKey() (public, private string, err error) {
 	return base64.StdEncoding.EncodeToString(pub), base64.StdEncoding.EncodeToString(priv.Seed()), nil
 }
 
+// decodeKey reads base64 with or without the trailing "=" padding (a copied key often loses it).
+func decodeKey(s string) ([]byte, error) {
+	return base64.RawStdEncoding.DecodeString(strings.TrimRight(strings.TrimSpace(s), "="))
+}
+
 // ParsePublicKey reads the base64 public key. Empty text gives ErrNoKey.
 func ParsePublicKey(s string) (ed25519.PublicKey, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return nil, ErrNoKey
 	}
-	b, err := base64.StdEncoding.DecodeString(s)
+	b, err := decodeKey(s)
 	if err != nil || len(b) != ed25519.PublicKeySize {
 		return nil, errors.New("the update public key is not valid")
 	}
@@ -92,7 +97,7 @@ func ParsePublicKey(s string) (ed25519.PublicKey, error) {
 
 // ParsePrivateKey reads the base64 private key (the 32 byte seed made by GenerateKey).
 func ParsePrivateKey(s string) (ed25519.PrivateKey, error) {
-	b, err := base64.StdEncoding.DecodeString(strings.TrimSpace(s))
+	b, err := decodeKey(s)
 	if err != nil || len(b) != ed25519.SeedSize {
 		return nil, errors.New("the update private key is not valid")
 	}
