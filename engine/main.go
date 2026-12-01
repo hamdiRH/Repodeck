@@ -76,6 +76,7 @@ type request struct {
 	App       string     `json:"app"`
 	Lang      string     `json:"lang"`
 	Data      string     `json:"data"`
+	Kind      string     `json:"kind"` // update calls: "setup" or "portable"
 	Git       gitRequest `json:"git"`
 }
 
@@ -642,6 +643,10 @@ func handler(host, token string, quit func()) http.Handler {
 			case "quit":
 				defer quit()
 				res = map[string]any{}
+			case "update-check":
+				res, err = updateCheck(r.Context(), q)
+			case "update-download":
+				res, err = updateDownload(r.Context(), q)
 			case "login", "logout", "verify", "gh-login", "gh-logout", "status", "git-status", "git-view", "git-info", "git-diff", "git-commit", "git-sync", "git-branch", "git-discard", "git-patch", "git-undo", "git-query", "git-do", "git-run", "git-output", "git-stop", "terminal", "open", "clone", "keygen", "test-ssh", "test-repo", "all-sync", "no-reply":
 				res, err = slow(name, q)
 			default:
