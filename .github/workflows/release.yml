@@ -5,8 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "ID of a green CI run on main (the last number in the run's address)"
-        required: true
+        description: "ID of a green CI run on main. Leave EMPTY to use the latest green CI run on main (recommended)"
+        required: false
+        default: ""
         type: string
       dry_run:
         description: "Dry run: do everything except publishing, and keep the files as an artifact to look at (recommended first)"
@@ -24,14 +25,27 @@ jobs:
     name: Publish the release
     runs-on: ubuntu-latest
     steps:
-      - name: Check that the CI run is green and from main
+      - name: Find the CI run and check that it is green and from main
         id: ci
+        env:
+          RUN_ID_INPUT: ${{ inputs.run_id }}
         run: |
-          json="$(gh run view "${{ inputs.run_id }}" --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha,workflowName)"
+          RUN_ID="$(echo "$RUN_ID_INPUT" | tr -d '[:space:]')"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+            [ -n "$RUN_ID" ] && [ "$RUN_ID" != "null" ] || { echo "::error::There is no green CI run on main yet. Merge staging into main and wait for CI"; exit 1; }
+            echo "No run ID given: using the latest green CI run on main, $RUN_ID"
+          fi
+          json="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha,workflowName)"
           echo "$json"
           [ "$(echo "$json" | jq -r .workflowName)" = "CI" ] || { echo "::error::That run is not a CI run"; exit 1; }
           [ "$(echo "$json" | jq -r .conclusion)" = "success" ] || { echo "::error::That CI run is not green"; exit 1; }
-          [ "$(echo "$json" | jq -r .headBranch)" = "main" ] || { echo "::error::That CI run is not from main. Releases come from main only"; exit 1; }
+          if [ "$(echo "$json" | jq -r .headBranch)" != "main" ]; then
+            echo "::error::Run $RUN_ID is a CI run of the branch $(echo "$json" | jq -r .headBranch). Releases come from main only. Leave the run ID empty, or use one of these green runs on main:"
+            gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --status success --limit 5
+            exit 1
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "sha=$(echo "$json" | jq -r .headSha)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
         with:
@@ -45,7 +59,7 @@ jobs:
           cache: false
       - name: Download the tested build files
         run: |
-          gh run download "${{ inputs.run_id }}" --repo "$GITHUB_REPOSITORY" --pattern 'repodeck-setup-*' --pattern 'repodeck-portable-*' --dir dl
+          gh run download "${{ steps.ci.outputs.run_id }}" --repo "$GITHUB_REPOSITORY" --pattern 'repodeck-setup-*' --pattern 'repodeck-portable-*' --dir dl
           ls -R dl
       - name: Sign and check update.json
         env:

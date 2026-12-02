@@ -45,6 +45,18 @@ class ReleaseWorkflow(unittest.TestCase):
         self.assertIn("*.key", gi)
 
 
+class RunPicker(unittest.TestCase):
+    def test_the_run_id_is_optional_and_never_pasted_into_a_shell_script(self):
+        self.assertIn("required: false", REL)
+        import re
+        for block in re.findall(r"run: \|\n((?:          .*\n|\n)+)", REL):
+            self.assertNotIn("${{ inputs.", block, "inputs must reach shell scripts through env, not by pasting")
+        self.assertIn("RUN_ID_INPUT: ${{ inputs.run_id }}", REL)
+
+    def test_later_steps_use_the_run_that_was_checked(self):
+        self.assertIn('gh run download "${{ steps.ci.outputs.run_id }}"', REL)
+
+
 class Rehearsal(unittest.TestCase):
     DOC = (ROOT / "docs/RELEASE-REHEARSAL.md").read_text(encoding="utf-8")
 
