@@ -1,4 +1,5 @@
 import type { UpdateState } from '../api/update'
+import { t } from '../i18n'
 
 /** Shows in the sidebar only when there is something to say. The click is the user's consent to download and restart. */
 export function UpdateCard({ state, onApply }: { state: UpdateState; onApply: () => void }) {
@@ -7,22 +8,22 @@ export function UpdateCard({ state, onApply }: { state: UpdateState; onApply: ()
     <div className="update-card" data-testid="update-card" data-state={state.step} role="status">
       {state.step === 'available' && (
         <>
-          <strong>Update available</strong>
-          <span className="muted">Version {state.info.latest}. Repodeck closes and opens again.</span>
-          <button type="button" className="btn-primary" data-testid="update-apply" onClick={onApply}>Update and restart</button>
+          <strong>{t('update.available')}</strong>
+          <span className="muted">{t('update.availableBody', { version: state.info.latest ?? '' })}</span>
+          <button type="button" className="btn-primary" data-testid="update-apply" onClick={onApply}>{t('update.apply')}</button>
         </>
       )}
       {state.step === 'working' && (
         <>
-          <strong>{state.phase === 'downloading' ? 'Downloading update' : 'Restarting'}</strong>
-          <span className="muted">{state.phase === 'downloading' ? `Version ${state.info.latest}. Checking the file.` : 'Repodeck will open again in a moment.'}</span>
+          <strong>{state.phase === 'downloading' ? t('update.downloading') : t('update.restarting')}</strong>
+          <span className="muted">{state.phase === 'downloading' ? t('update.downloadingBody', { version: state.info.latest ?? '' }) : t('update.restartingBody')}</span>
         </>
       )}
       {state.step === 'error' && (
         <>
-          <strong>Update did not work</strong>
+          <strong>{t('update.failed')}</strong>
           <span className="muted" data-testid="update-error">{state.message}</span>
-          {state.info && <button type="button" className="btn-primary" data-testid="update-apply" onClick={onApply}>Try again</button>}
+          {state.info && <button type="button" className="btn-primary" data-testid="update-apply" onClick={onApply}>{t('update.retry')}</button>}
         </>
       )}
     </div>

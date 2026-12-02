@@ -1,6 +1,6 @@
 [package]
 name = "repodeck"
-version = "0.2.1"
+version = "0.3.0"
 description = "Manage many GitHub accounts and Git projects on one Windows PC"
 edition = "2021"
 license = "MIT"

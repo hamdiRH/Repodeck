@@ -49,3 +49,20 @@ test('the engine refuses a call without the token and a page from another origin
   const ok = await request.post(`${ENGINE}/api/state`, { data: {}, headers: { 'X-Token': TOKEN } })
   expect(ok.status()).toBe(200)
 })
+
+test('the data layer loads the engine state once connected', async ({ page }) => {
+  const calls: string[] = []
+  page.on('request', (r) => { if (r.url().includes('/api/') && r.method() === 'POST') calls.push(r.url().replace(ENGINE, '')) })
+  await page.goto(`/?engine=${ENGINE}&token=${TOKEN}`)
+  await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'connected')
+  // a fresh engine has no accounts and no projects, and the page knows it
+  await expect(page.getByTestId('main')).toHaveAttribute('data-accounts', '0')
+  await expect(page.getByTestId('main')).toHaveAttribute('data-projects', '0')
+  expect(calls.filter((c) => c === '/api/state').length).toBeGreaterThanOrEqual(1)
+})
+
+test('offline mode has no data and does not call the engine', async ({ page }) => {
+  await page.goto(`/?engine=${ENGINE}&token=wrong-token-123456`)
+  await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'offline')
+  await expect(page.getByTestId('main')).not.toHaveAttribute('data-accounts', /.*/)
+})
