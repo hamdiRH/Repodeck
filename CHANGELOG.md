@@ -39,4 +39,6 @@
 - feat(ui): update card in the sidebar. It checks when the engine is up and every 24 hours, shows "Update available", and one click downloads, verifies and restarts. A failed check is quiet; a failed download shows why and offers to try again
 - ci(release): dry run option (default on) that signs and checks everything, keeps the files as an artifact and publishes nothing
 - docs: release rehearsal checklist (build, sign, publish, install, update on a real PC), README install and update section
+- fix(release): the signing step looked for the build files from the wrong folder ("read ../: is a directory"). It now uses full paths and says clearly when a file is missing or doubled. A test runs the real step on a fake download (it fails on the old file)
+- ci: all GitHub actions moved to versions that run on Node 24 (checkout 5, setup-python 6, setup-go 6, setup-node 6, upload-artifact 6, cache 5). This removes the "Node.js 20 is deprecated" warnings. A test keeps it that way
 
