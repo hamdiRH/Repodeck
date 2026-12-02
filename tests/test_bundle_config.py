@@ -57,7 +57,7 @@ class BundleConfig(unittest.TestCase):
     def test_installer_build_retries_and_caches_the_downloaded_tools(self):
         self.assertIn("for attempt in 1 2 3 4 5", CI)
         self.assertIn("hash mismatch", CI)
-        self.assertIn("actions/cache@v4", CI)
+        self.assertIn("actions/cache@", CI)  # the version is checked in test_actions_versions
 
     def test_the_app_starts_its_engine_before_the_window(self):
         main = (ROOT / "src-tauri/src/main.rs").read_text(encoding="utf-8")

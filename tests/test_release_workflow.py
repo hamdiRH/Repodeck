@@ -26,7 +26,9 @@ class ReleaseWorkflow(unittest.TestCase):
 
     def test_it_publishes_the_manifest_with_the_files(self):
         self.assertIn("gh release create", REL)
-        self.assertIn("out/update.json", REL)
+        self.assertIn('--out "$OUT/update.json"', REL)
+        self.assertIn("gh release create", REL)
+        self.assertRegex(REL, r"gh release create[^\n]*\bout/\*")  # everything in out/: the files and update.json
 
     def test_a_dry_run_signs_and_checks_but_does_not_publish(self):
         self.assertIn("dry_run:", REL)
