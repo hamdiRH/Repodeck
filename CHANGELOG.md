@@ -42,3 +42,5 @@
 - fix(release): the signing step looked for the build files from the wrong folder ("read ../: is a directory"). It now uses full paths and says clearly when a file is missing or doubled. A test runs the real step on a fake download (it fails on the old file)
 - ci: all GitHub actions moved to versions that run on Node 24 (checkout 5, setup-python 6, setup-go 6, setup-node 6, upload-artifact 6, cache 5). This removes the "Node.js 20 is deprecated" warnings. A test keeps it that way
 
+
+- ci(release): the CI run ID is optional. Empty means the latest green CI run on main. A run from another branch is refused with a list of the right runs. The ID reaches the script through an environment variable, not pasted into it
