@@ -34,23 +34,24 @@ class VersionTools(unittest.TestCase):
                 version.parse(bad)
 
     def test_write_updates_all_files(self):
-        version.write_version("0.3.0", self.tmp)
-        self.assertEqual(version.read_version(self.tmp), "0.3.0")
-        self.assertIn('"0.3.0"', (self.tmp / "engine/buildinfo.go").read_text(encoding="utf-8"))
-        self.assertIn("## 0.3.0", (self.tmp / "CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn('version = "0.3.0"', (self.tmp / "src-tauri/Cargo.toml").read_text(encoding="utf-8"))
-        self.assertIn('"version": "0.3.0"', (self.tmp / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
-        self.assertIn('"version": "0.3.0"', (self.tmp / "ui/package.json").read_text(encoding="utf-8"))
+        version.write_version("9.0.0", self.tmp)
+        self.assertEqual(version.read_version(self.tmp), "9.0.0")
+        self.assertIn('"9.0.0"', (self.tmp / "engine/buildinfo.go").read_text(encoding="utf-8"))
+        self.assertIn("## 9.0.0", (self.tmp / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn('version = "9.0.0"', (self.tmp / "src-tauri/Cargo.toml").read_text(encoding="utf-8"))
+        self.assertIn('"version": "9.0.0"', (self.tmp / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
+        self.assertIn('"version": "9.0.0"', (self.tmp / "ui/package.json").read_text(encoding="utf-8"))
         lock = (self.tmp / "ui/package-lock.json").read_text(encoding="utf-8")
-        self.assertEqual(lock.count('"version": "0.3.0"'), 2, "both package-lock versions must follow")
-        self.assertIn('name = "repodeck"\nversion = "0.3.0"', (self.tmp / "src-tauri/Cargo.lock").read_text(encoding="utf-8"))
-        self.assertEqual(version.read_version(self.tmp), "0.3.0")
+        self.assertEqual(lock.count('"version": "9.0.0"'), 2, "both package-lock versions must follow")
+        self.assertIn('name = "repodeck"\nversion = "9.0.0"', (self.tmp / "src-tauri/Cargo.lock").read_text(encoding="utf-8"))
+        self.assertEqual(version.read_version(self.tmp), "9.0.0")
 
     def test_refuses_same_or_lower(self):
-        for v in ("0.2.0", "0.1.9", "0.0.1"):
+        cur = version.read_version(self.tmp)
+        for v in (cur, "0.1.9", "0.0.1"):
             with self.assertRaises(ValueError):
                 version.write_version(v, self.tmp)
-        self.assertEqual(version.read_version(self.tmp), "0.2.0")
+        self.assertEqual(version.read_version(self.tmp), cur)
 
     def test_build_id(self):
         self.assertEqual(version.build_id("0.2.0", "57", "a1b2c3d4e5", "stable"), "v0.2.0 · build 57 · a1b2c3d")

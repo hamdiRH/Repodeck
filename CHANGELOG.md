@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.2.0 (in progress)
+## 0.2.1 (in progress)
+- chore: version 0.2.1. No other change: it is used to test updating from 0.2.0 on a real PC (release rehearsal)
+
+## 0.2.0
 - docs: product spec, backlog, decision records, sprint plan, release policy, test plan
 - docs: design tokens v1
 - ci: repository checks (version file, changelog, required files)
