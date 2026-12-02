@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.2.1 (in progress)
+## 0.3.0 (in progress)
+- feat(ui): typed data layer for the engine state (accounts, projects, rules) with one store that keeps the old data when an action fails
+- feat(ui): every screen text now comes from a key (`ui/src/i18n`), with English fallback ready for French and Arabic in Sprint 6
+
+## 0.2.1
 - chore: version 0.2.1. No other change: it is used to test updating from 0.2.0 on a real PC (release rehearsal)
 
 ## 0.2.0

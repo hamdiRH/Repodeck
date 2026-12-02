@@ -5,12 +5,14 @@ import { Page } from './components/Page'
 import { NAV, pageFromHash, type PageId } from './nav'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './theme'
 import { useEngine } from './useEngine'
+import { useAppState } from './useAppState'
 import { useUpdate } from './useUpdate'
 
 export function App() {
   const [theme, setTheme] = useState<Theme>(loadTheme)
   const [page, setPage] = useState<PageId>(() => pageFromHash(window.location.hash))
   const { status, buildId } = useEngine()
+  const data = useAppState(status)
   const { state: update, apply: applyUpdate } = useUpdate(status)
 
   useEffect(() => { applyTheme(theme) }, [theme])
@@ -35,7 +37,7 @@ export function App() {
       <TitleBar buildId={buildId} />
       <div className="body">
         <Sidebar page={page} onNavigate={navigate} theme={theme} onToggleTheme={toggleTheme} engine={status} update={update} onUpdate={applyUpdate} />
-        <main className="main"><Page item={item} /></main>
+        <main className="main" data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}><Page item={item} /></main>
       </div>
     </div>
   )

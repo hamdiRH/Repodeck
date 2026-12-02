@@ -6,3 +6,6 @@ export function Mark({ size = 18 }: { size?: number }) {
     </svg>
   )
 }
+
+/** The logo wordmark is a picture of letters, not translated text. */
+export const WORDMARK = ['repo', 'deck'] as const

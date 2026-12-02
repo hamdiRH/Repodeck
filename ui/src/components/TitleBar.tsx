@@ -1,5 +1,6 @@
 import { Mark } from './Mark'
 import { parseBuildId } from '../buildId'
+import { t } from '../i18n'
 import { getAppWindow } from '../windowApi'
 
 const run = (action: 'minimize' | 'toggleMaximize' | 'close') => {
@@ -13,16 +14,16 @@ export function TitleBar({ buildId }: { buildId: string }) {
   return (
     <header className="titlebar" data-tauri-drag-region>
       <Mark />
-      <span className="titlebar-title" data-testid="app-title" data-tauri-drag-region>Repodeck</span>
-      <span className="chip mono" data-testid="build-id" title="Version · CI build number · commit">
+      <span className="titlebar-title" data-testid="app-title" data-tauri-drag-region>{t('app.name')}</span>
+      <span className="chip mono" data-testid="build-id" title={t('buildId.title')}>
         {info.buildId}
       </span>
-      {info.staging && <span className="tag-staging" data-testid="staging-tag">staging</span>}
+      {info.staging && <span className="tag-staging" data-testid="staging-tag">{t('tag.staging')}</span>}
       <span className="spacer" data-tauri-drag-region />
       <div className="wincontrols">
-        <button type="button" aria-label="Minimize" data-testid="win-min" onClick={() => run('minimize')}>&#8212;</button>
-        <button type="button" aria-label="Maximize or restore" data-testid="win-max" onClick={() => run('toggleMaximize')}>&#9633;</button>
-        <button type="button" className="close" aria-label="Close" data-testid="win-close" onClick={() => run('close')}>&#10005;</button>
+        <button type="button" aria-label={t('window.minimize')} data-testid="win-min" onClick={() => run('minimize')}>&#8212;</button>
+        <button type="button" aria-label={t('window.maximize')} data-testid="win-max" onClick={() => run('toggleMaximize')}>&#9633;</button>
+        <button type="button" className="close" aria-label={t('window.close')} data-testid="win-close" onClick={() => run('close')}>&#10005;</button>
       </div>
     </header>
   )
