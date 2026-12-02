@@ -1,5 +1,6 @@
 """Runs the real "Sign and check update.json" step of the Release workflow on a fake CI download.
-It needs bash and Go; where either is missing (for example the Windows repo check) the test is skipped.
+It runs on Linux and macOS, where the Release workflow runs (ubuntu). On Windows "bash" is often the WSL stub with no
+Linux installed, so it is skipped there; it also skips when Go is missing.
 This is the test that would have caught a path that only worked from the wrong folder."""
 import os
 import re
@@ -19,6 +20,7 @@ def step_script() -> str:
     return "\n".join(line[10:] for line in m.group(1).splitlines()) + "\n"
 
 
+@unittest.skipIf(os.name == "nt", "the Release workflow runs on Linux; Windows bash may be the WSL stub")
 @unittest.skipUnless(shutil.which("bash") and shutil.which("go"), "needs bash and Go")
 class SignStep(unittest.TestCase):
     def setUp(self):
