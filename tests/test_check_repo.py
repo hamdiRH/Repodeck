@@ -40,14 +40,16 @@ class CheckRepo(unittest.TestCase):
         self.assertTrue(any("CHANGELOG" in e for e in check_repo.check(self.tmp)))
 
     def test_engine_version_mismatch_is_reported(self):
+        cur = (self.tmp / "VERSION").read_text(encoding="utf-8").strip()
         go = self.tmp / "engine/buildinfo.go"
-        go.write_text(go.read_text(encoding="utf-8").replace('"0.2.0"', '"0.9.0"', 1), encoding="utf-8")
+        go.write_text(go.read_text(encoding="utf-8").replace(f'"{cur}"', '"0.9.0"', 1), encoding="utf-8")
         self.assertTrue(any("differs from VERSION" in e for e in check_repo.check(self.tmp)))
 
     def test_tauri_and_ui_versions_must_match(self):
-        for rel, old, new in (("src-tauri/Cargo.toml", 'version = "0.2.0"', 'version = "0.9.0"'),
-                              ("src-tauri/tauri.conf.json", '"version": "0.2.0"', '"version": "0.9.0"'),
-                              ("ui/package.json", '"version": "0.2.0"', '"version": "0.9.0"')):
+        cur = (self.tmp / "VERSION").read_text(encoding="utf-8").strip()  # the tests follow the real version, whatever it is
+        for rel, old, new in (("src-tauri/Cargo.toml", f'version = "{cur}"', 'version = "0.9.0"'),
+                              ("src-tauri/tauri.conf.json", f'"version": "{cur}"', '"version": "0.9.0"'),
+                              ("ui/package.json", f'"version": "{cur}"', '"version": "0.9.0"')):
             f = self.tmp / rel
             original = f.read_text(encoding="utf-8")
             f.write_text(original.replace(old, new, 1), encoding="utf-8")
