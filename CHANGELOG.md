@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): Add account steps 3 and 4 (colour, display name, commit name and email, GitHub no-reply address, default account, save) and Remove account with a confirmation
+- test: a second engine on port 4181 for e2e tests that save and delete accounts
 - feat(ui): Add account dialog, steps 1 and 2: user name, sign-in method (browser, GitHub CLI, new SSH key, existing SSH key) and a checked sign-in
 - feat(engine): sign-in steps (login, gh-login, keygen, test-ssh, verify) work before the account is saved; nothing is stored until the last step
 - fix(ui): restore the reduced-motion style rule that 0019 cut in half, and add a test for it

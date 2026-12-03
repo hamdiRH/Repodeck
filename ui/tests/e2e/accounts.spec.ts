@@ -27,7 +27,7 @@ test('accounts are listed with the default first, its badge, key and project cou
       { id: 'a2', label: 'Work', username: 'bob-work', name: '', email: '', sshKey: 'C:\\k', color: '' },
     ],
     repos: [{ path: 'C:\\a', name: 'a', account: 'a2' }, { path: 'C:\\b', name: 'b', account: 'a2' }],
-    default: { id: 'a2', label: 'Work' },
+    default: 'a2',
   })
   const rows = page.getByTestId('account-row')
   await expect(rows).toHaveCount(2)
@@ -46,7 +46,7 @@ test('accounts are listed with the default first, its badge, key and project cou
 })
 
 test('one account reads "1 account" and "1 project"', async ({ page }) => {
-  await withState(page, { profiles: [{ id: 'a1', label: 'Solo', username: 's' }], repos: [{ path: 'C:\\a', name: 'a', account: 'a1' }], default: { id: 'a1' } })
+  await withState(page, { profiles: [{ id: 'a1', label: 'Solo', username: 's' }], repos: [{ path: 'C:\\a', name: 'a', account: 'a1' }], default: 'a1' })
   await expect(page.getByTestId('accounts-count')).toHaveText('1 account')
   await expect(page.getByTestId('account-projects')).toHaveText('1 project')
 })

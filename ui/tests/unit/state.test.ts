@@ -21,7 +21,7 @@ test('parseState reads the engine answer', () => {
     profiles: [{ id: 'a1', label: 'Work', username: 'bob', name: 'Bob', email: 'b@x.dev', sshKey: '', color: '#7c3aed' }],
     repos: [{ path: 'C:\\code\\one', name: 'one', github: 'bob/one', ssh: true, account: 'a1', warnings: ['w'], missing: false }],
     rules: [{ id: 'r1', type: 'owner', value: 'bob', account: 'a1' }],
-    default: { id: 'a1', label: 'Work' }, favorites: ['C:\\code\\one'], autostart: true, version: '0.2.1', channel: 'stable',
+    default: 'a1', favorites: ['C:\\code\\one'], autostart: true, version: '0.2.1', channel: 'stable',
   })
   assert.equal(s.accounts[0]!.username, 'bob')
   assert.equal(s.projects[0]!.ssh, true)

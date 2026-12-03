@@ -57,3 +57,31 @@ test('there are four methods, each with text keys that exist, and two use SSH', 
 test('every error key from usernameError exists', () => {
   for (const u of ['', '-x', 'bob']) { const k = usernameError(u, ['bob']); if (k) assert.ok(hasKey(k), k) }
 })
+
+test('step 3 needs a commit name and a real-looking email', async () => {
+  const { identityError, canLeaveStep3 } = await import('../../src/addAccount')
+  const d = { ...START, name: '', email: '' }
+  assert.equal(identityError(d), 'add.name.empty')
+  assert.equal(identityError({ ...d, name: 'Bob' }), 'add.email.bad')
+  for (const bad of ['bob', 'bob@', '@x.dev', 'a b@x.dev', 'a@b@c']) assert.equal(identityError({ ...d, name: 'Bob', email: bad }), 'add.email.bad', bad)
+  assert.equal(identityError({ ...d, name: ' Bob ', email: ' 12345+bob@users.noreply.github.com ' }), null)
+  assert.equal(canLeaveStep3({ ...d, name: 'Bob', email: 'b@x.dev' }), true)
+  assert.equal(canLeaveStep3(d), false)
+})
+
+test('saveBody trims, uses the user name as label, and keeps the key only for SSH methods', async () => {
+  const { saveBody } = await import('../../src/addAccount')
+  const base = { ...START, username: ' bob ', name: ' Bob ', email: ' b@x.dev ', sshKey: '/k', color: '#22d3ee' }
+  assert.deepEqual(saveBody({ ...base, method: 'ssh-new' }).profile, { label: 'bob', username: 'bob', name: 'Bob', email: 'b@x.dev', sshKey: '/k', color: '#22d3ee' })
+  assert.equal(saveBody({ ...base, method: 'browser' }).profile.sshKey, '')
+  assert.equal(saveBody({ ...base, method: 'gh', label: ' Work ' }).profile.label, 'Work')
+  assert.ok(!('id' in saveBody(base).profile))
+})
+
+test('the colours are exactly the ones the engine accepts', async () => {
+  const { COLORS } = await import('../../src/addAccount')
+  const { readFileSync } = await import('node:fs')
+  const go = readFileSync(new URL('../../../engine/daily.go', import.meta.url), 'utf8')
+  const list = /var accountColors = \[\]string\{([^}]*)\}/.exec(go)![1]!.match(/#[0-9a-f]{6}/g)
+  assert.deepEqual([...COLORS], list)
+})

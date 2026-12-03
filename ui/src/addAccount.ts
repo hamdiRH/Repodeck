@@ -9,8 +9,11 @@ export const METHODS: { id: Method; title: TextKey; body: TextKey }[] = [
   { id: 'ssh-existing', title: 'add.method.sshExisting', body: 'add.method.sshExisting.body' },
 ]
 
+/** The colours the engine accepts (engine/daily.go accountColors, without the empty "none"). */
+export const COLORS = ['#8b5cf6', '#22d3ee', '#f472b6', '#4ade80', '#fbbf24', '#60a5fa', '#fb7185'] as const
+
 export type Draft = {
-  step: 1 | 2 | 3
+  step: 1 | 2 | 3 | 4
   method: Method | null
   username: string
   /** Path of the private SSH key (made by Repodeck or picked by the user). */
@@ -18,9 +21,16 @@ export type Draft = {
   publicKey: string
   /** True once the sign-in of this method was checked, or (GitHub CLI) confirmed by the user. */
   signedIn: boolean
+  /** Step 3: how the account looks and what it signs commits with. An empty label means "use the user name". */
+  label: string
+  color: string
+  name: string
+  email: string
+  /** Step 4 */
+  makeDefault: boolean
 }
 
-export const START: Draft = { step: 1, method: null, username: '', sshKey: '', publicKey: '', signedIn: false }
+export const START: Draft = { step: 1, method: null, username: '', sshKey: '', publicKey: '', signedIn: false, label: '', color: COLORS[0], name: '', email: '', makeDefault: false }
 
 // Same rule as the engine: letters, digits, "-" and "_", at most 39, not starting with a symbol.
 const USER = /^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$/
@@ -58,4 +68,21 @@ export function edit(d: Draft, change: Partial<Pick<Draft, 'method' | 'username'
   if (who) return { ...next, sshKey: change.sshKey ?? '', publicKey: '', signedIn: false }
   if (change.sshKey !== undefined && change.sshKey !== d.sshKey) return { ...next, signedIn: false }
   return next
+}
+
+/** Step 3 needs a commit name and an email with an @ (the engine checks the same). */
+export function identityError(d: Draft): TextKey | null {
+  if (d.name.trim() === '') return 'add.name.empty'
+  if (!/^[^@\s]+@[^@\s]+$/.test(d.email.trim())) return 'add.email.bad'
+  return null
+}
+
+export function canLeaveStep3(d: Draft): boolean {
+  return identityError(d) === null
+}
+
+/** The account as the engine's `save` action wants it. No id: this is a new account. */
+export function saveBody(d: Draft): { profile: { label: string; username: string; name: string; email: string; sshKey: string; color: string } } {
+  const username = d.username.trim()
+  return { profile: { label: d.label.trim() || username, username, name: d.name.trim(), email: d.email.trim(), sshKey: usesSsh(d.method) ? d.sshKey.trim() : '', color: d.color } }
 }

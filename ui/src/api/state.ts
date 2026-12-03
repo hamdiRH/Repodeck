@@ -31,14 +31,13 @@ const objs = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.fi
 /** Turns the engine's answer into a state the screens can trust: every list is a list, every text is a string. */
 export function parseState(raw: unknown): AppState {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-  const def = r.default && typeof r.default === 'object' ? (r.default as Record<string, unknown>) : null
   return {
     accounts: objs(r.profiles).map((p) => ({ id: str(p.id), label: str(p.label), username: str(p.username), name: str(p.name), email: str(p.email), sshKey: str(p.sshKey), color: str(p.color) })),
     rules: objs(r.rules).map((x) => ({ id: str(x.id), type: x.type === 'owner' ? 'owner' : 'folder', value: str(x.value), account: str(x.account) })),
     projects: objs(r.repos).map((p) => ({ path: str(p.path), name: str(p.name), github: str(p.github), ssh: p.ssh === true, account: str(p.account), warnings: strs(p.warnings), missing: p.missing === true })),
     folders: strs(r.folders),
     favorites: strs(r.favorites),
-    defaultAccount: typeof r.default === 'string' ? r.default : def ? str(def.id) : '',
+    defaultAccount: str(r.default), // the engine sends the id of the default account, or ''
     warning: str(r.warning),
     theme: str(r.theme),
     view: str(r.view),
