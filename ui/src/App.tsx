@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { TitleBar } from './components/TitleBar'
 import { Sidebar } from './components/Sidebar'
 import { Page } from './components/Page'
+import { AccountsPage } from './components/AccountsPage'
 import { NAV, pageFromHash, type PageId } from './nav'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './theme'
 import { useEngine } from './useEngine'
@@ -37,7 +38,7 @@ export function App() {
       <TitleBar buildId={buildId} />
       <div className="body">
         <Sidebar page={page} onNavigate={navigate} theme={theme} onToggleTheme={toggleTheme} engine={status} update={update} onUpdate={applyUpdate} />
-        <main className="main" data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}><Page item={item} /></main>
+        <main className="main" data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}>{item.id === 'accounts' ? <AccountsPage item={item} connected={status.kind === 'connected'} state={data.state} error={data.error} /> : <Page item={item} />}</main>
       </div>
     </div>
   )

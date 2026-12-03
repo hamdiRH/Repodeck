@@ -28,3 +28,10 @@ export function t(key: TextKey, params: Record<string, string | number> = {}, lo
 export function registerLocale(l: Locale, table: Table): void {
   tables[l] = table
 }
+
+type PluralBase = TextKey extends infer K ? (K extends `${infer B}.one` ? B : never) : never
+
+/** Picks the `.one` or `.other` text by count (English rules; other languages add their own forms later). `{n}` is filled in. */
+export function tn(base: PluralBase, n: number, params: Record<string, string | number> = {}): string {
+  return t(`${base}.${n === 1 ? 'one' : 'other'}` as TextKey, { n, ...params })
+}

@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): Accounts screen shows your accounts (default first, SSH key, project count) or an empty state; adding comes in the next patch
 - feat(ui): typed data layer for the engine state (accounts, projects, rules) with one store that keeps the old data when an action fails
 - feat(ui): every screen text now comes from a key (`ui/src/i18n`), with English fallback ready for French and Arabic in Sprint 6
 
