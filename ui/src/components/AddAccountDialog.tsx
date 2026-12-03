@@ -1,22 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
-import { METHODS, START, canLeaveStep1, canLeaveStep2, draftBody, edit, usernameError, usesSsh, type Draft } from '../addAccount'
+import { COLORS, METHODS, START, canLeaveStep1, canLeaveStep2, canLeaveStep3, draftBody, edit, identityError, usernameError, usesSsh, type Draft } from '../addAccount'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
-type Props = { existing: string[]; ask: Ask; onClose: () => void }
+type Props = { existing: string[]; ask: Ask; save: (d: Draft) => Promise<void>; onClose: () => void }
 type Work = { kind: 'idle' } | { kind: 'busy'; what: string } | { kind: 'failed'; reason: string }
 
 const reasonOf = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
-/** Add account, steps 1 and 2: choose how to sign in, then sign in. Steps 3 and 4 come in the next patch. */
-export function AddAccountDialog({ existing, ask, onClose }: Props) {
-  const [d, setD] = useState<Draft>(START)
+/** Add account: 1 how to sign in, 2 sign in, 3 colour and commit identity, 4 check, default and save. Nothing is stored before the end. */
+export function AddAccountDialog({ existing, ask, save, onClose }: Props) {
+  const [d, setD] = useState<Draft>({ ...START, makeDefault: existing.length === 0 })
   const [work, setWork] = useState<Work>({ kind: 'idle' })
   const [copied, setCopied] = useState(false)
   const [touched, setTouched] = useState(false)
+  const [touched3, setTouched3] = useState(false)
   const first = useRef<HTMLInputElement | null>(null)
 
-  useEffect(() => { first.current?.focus() }, [])
+  useEffect(() => { first.current?.focus() }, [d.step])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -33,6 +34,25 @@ export function AddAccountDialog({ existing, ask, onClose }: Props) {
       const res = await ask(action, draftBody(d))
       setD(then(res))
       setWork({ kind: 'idle' })
+    } catch (e) {
+      setWork({ kind: 'failed', reason: reasonOf(e) })
+    }
+  }
+  const noReply = async () => {
+    setWork({ kind: 'busy', what: 'no-reply' })
+    try {
+      const res = await ask('no-reply', { id: d.username.trim() })
+      setD({ ...d, email: String(res.email ?? '') })
+      setWork({ kind: 'idle' })
+    } catch (e) {
+      setWork({ kind: 'failed', reason: reasonOf(e) })
+    }
+  }
+  const saveIt = async () => {
+    setWork({ kind: 'busy', what: 'save' })
+    try {
+      await save(d)
+      onClose()
     } catch (e) {
       setWork({ kind: 'failed', reason: reasonOf(e) })
     }
@@ -130,18 +150,66 @@ export function AddAccountDialog({ existing, ask, onClose }: Props) {
         )}
 
         {d.step === 3 && (
-          <div className="modal-body" data-testid="next-step-note">
-            <p><strong>{t('add.next.title')}</strong></p>
-            <p className="muted">{t('add.next.body')}</p>
+          <div className="modal-body" data-testid="identity">
+            <p><strong>{t('add.id.title')}</strong></p>
+            <fieldset className="swatches">
+              <legend>{t('add.color.legend')}</legend>
+              {COLORS.map((c, i) => (
+                <label key={c} className={d.color === c ? 'swatch on' : 'swatch'} style={{ background: c }}>
+                  <input type="radio" name="color" value={c} checked={d.color === c} data-testid={`color-${i}`} aria-label={t('add.color.option', { n: i + 1 })} onChange={() => setD({ ...d, color: c })} />
+                </label>
+              ))}
+            </fieldset>
+            <label className="field">
+              <span>{t('add.label.label')}</span>
+              <input data-testid="add-label" value={d.label} placeholder={d.username.trim()} autoComplete="off" onChange={(e: { target: { value: string } }) => setD({ ...d, label: e.target.value })} />
+              <small className="muted">{t('add.label.hint')}</small>
+            </label>
+            <label className="field">
+              <span>{t('add.name.label')}</span>
+              <input ref={first} data-testid="add-name" value={d.name} autoComplete="off" onChange={(e: { target: { value: string } }) => setD({ ...d, name: e.target.value })} />
+              <small className="muted">{t('add.name.hint')}</small>
+            </label>
+            <label className="field">
+              <span>{t('add.email.label')}</span>
+              <input data-testid="add-email" value={d.email} autoComplete="off" spellCheck={false} onChange={(e: { target: { value: string } }) => setD({ ...d, email: e.target.value })} />
+              <small className="muted">{t('add.email.noReplyHint')}</small>
+            </label>
+            <div className="row"><button type="button" className="btn" data-testid="no-reply" disabled={busy} onClick={() => void noReply()}>{t('add.email.noReply')}</button></div>
+            {busy && work.what === 'no-reply' && <p className="muted" data-testid="signin-busy">{t('add.email.looking')}</p>}
+            {work.kind === 'failed' && <p className="bad" role="alert" data-testid="signin-error">{t('add.email.lookFailed', { reason: work.reason })}</p>}
+            {touched3 && identityError(d) && <p className="bad" role="alert" data-testid="identity-error">{t(identityError(d)!)}</p>}
+          </div>
+        )}
+
+        {d.step === 4 && (
+          <div className="modal-body" data-testid="review">
+            <p><strong>{t('add.review.title')}</strong></p>
+            <div className="card review">
+              <span className="avatar" aria-hidden="true" style={{ background: d.color }}>{(Array.from(d.label.trim() || d.username.trim())[0] ?? '?').toUpperCase()}</span>
+              <div className="account-main">
+                <strong data-testid="review-label">{d.label.trim() || d.username.trim()}</strong>
+                <span className="muted mono">@{d.username.trim()}</span>
+                <span className="muted" data-testid="review-method">{t('add.review.method', { method: t(METHODS.find((m) => m.id === d.method)!.title) })}</span>
+                <span className="muted" data-testid="review-identity">{t('add.review.identity', { name: d.name.trim(), email: d.email.trim() })}</span>
+              </div>
+            </div>
+            <label className="check">
+              <input type="checkbox" data-testid="make-default" checked={d.makeDefault} onChange={(e: { target: { checked: boolean } }) => setD({ ...d, makeDefault: e.target.checked })} />
+              <span><strong>{t('add.default.label')}</strong><small className="muted">{t('add.default.hint')}</small></span>
+            </label>
+            {work.kind === 'failed' && <p className="bad" role="alert" data-testid="save-error">{t('add.saveFailed', { reason: work.reason })}</p>}
           </div>
         )}
 
         <div className="modal-foot">
           {d.step > 1 && <button type="button" className="btn" data-testid="add-back" disabled={busy} onClick={() => { setWork({ kind: 'idle' }); setD({ ...d, step: (d.step - 1) as Draft['step'] }) }}>{t('add.back')}</button>}
           <span className="spacer" />
-          <button type="button" className="btn" data-testid="add-cancel" onClick={onClose}>{d.step === 3 ? t('add.close') : t('add.cancel')}</button>
+          <button type="button" className="btn" data-testid="add-cancel" disabled={busy && d.step === 4} onClick={onClose}>{t('add.cancel')}</button>
           {d.step === 1 && <button type="button" className="btn-primary" data-testid="add-continue" disabled={!canLeaveStep1(d, existing)} onClick={() => { setWork({ kind: 'idle' }); setD({ ...d, step: 2 }) }}>{t('add.continue')}</button>}
-          {d.step === 2 && <button type="button" className="btn-primary" data-testid="add-continue" disabled={!canLeaveStep2(d) || busy} onClick={() => setD({ ...d, step: 3 })}>{t('add.continue')}</button>}
+          {d.step === 2 && <button type="button" className="btn-primary" data-testid="add-continue" disabled={!canLeaveStep2(d) || busy} onClick={() => { setWork({ kind: 'idle' }); setD({ ...d, step: 3 }) }}>{t('add.continue')}</button>}
+          {d.step === 3 && <button type="button" className="btn-primary" data-testid="add-continue" disabled={busy} onClick={() => { setTouched3(true); if (canLeaveStep3(d)) { setWork({ kind: 'idle' }); setD({ ...d, step: 4 }) } }}>{t('add.continue')}</button>}
+          {d.step === 4 && <button type="button" className="btn-primary" data-testid="add-save" disabled={busy} onClick={() => void saveIt()}>{busy ? t('add.saving') : t('add.save')}</button>}
         </div>
       </div>
     </div>

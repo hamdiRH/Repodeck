@@ -14,7 +14,7 @@ const state = parseState({
     { path: 'C:\\c', name: 'c', account: 'a1' },
     { path: 'C:\\d', name: 'd', account: '' },
   ],
-  default: { id: 'a2' },
+  default: 'a2',
 })
 
 test('a row shows initial, default flag, key and project count', () => {

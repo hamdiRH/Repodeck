@@ -38,7 +38,7 @@ export function App() {
       <TitleBar buildId={buildId} />
       <div className="body">
         <Sidebar page={page} onNavigate={navigate} theme={theme} onToggleTheme={toggleTheme} engine={status} update={update} onUpdate={applyUpdate} />
-        <main className="main" data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}>{item.id === 'accounts' ? <AccountsPage item={item} connected={status.kind === 'connected'} state={data.state} error={data.error} ask={data.ask} /> : <Page item={item} />}</main>
+        <main className="main" data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}>{item.id === 'accounts' ? <AccountsPage item={item} connected={status.kind === 'connected'} state={data.state} error={data.error} ask={data.ask} refresh={data.refresh} /> : <Page item={item} />}</main>
       </div>
     </div>
   )

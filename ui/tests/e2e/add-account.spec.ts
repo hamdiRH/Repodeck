@@ -80,7 +80,7 @@ test('browser sign-in: login, then check; the requests carry the user name and n
     expect(s.body).toEqual({ profile: { username: 'bob', sshKey: '' } })
   }
   await page.getByTestId('add-continue').click()
-  await expect(page.getByTestId('next-step-note')).toContainText('arrive in the next update')
+  await expect(page.getByTestId('identity')).toBeVisible()
   // the list behind the dialog was not wiped by the message-only answers
   await expect(page.getByTestId('main')).toHaveAttribute('data-accounts', '0')
 })
