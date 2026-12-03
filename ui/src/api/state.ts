@@ -75,6 +75,11 @@ export class AppStore {
     this.subs.forEach((f) => f())
   }
 
+  /** Asks the engine something that must not change the data on screen (the sign-in steps of the Add account dialog). Throws on failure. */
+  ask(action: string, body: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    return this.engine.call(action, body)
+  }
+
   refresh(): Promise<void> {
     return this.run('state').then(() => undefined)
   }
@@ -84,7 +89,8 @@ export class AppStore {
     this.set({ busy: true, error: '' })
     try {
       const res = await this.engine.call(action, body)
-      this.set({ state: parseState(res), busy: false, message: str(res.message) })
+      // Only a full state answer replaces the data. Sign-in actions answer with a message alone.
+      this.set({ ...('profiles' in res ? { state: parseState(res) } : {}), busy: false, message: str(res.message) })
       return res
     } catch (e) {
       this.set({ busy: false, error: e instanceof Error ? e.message : String(e) })

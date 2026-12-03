@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): Add account dialog, steps 1 and 2: user name, sign-in method (browser, GitHub CLI, new SSH key, existing SSH key) and a checked sign-in
+- feat(engine): sign-in steps (login, gh-login, keygen, test-ssh, verify) work before the account is saved; nothing is stored until the last step
+- fix(ui): restore the reduced-motion style rule that 0019 cut in half, and add a test for it
 - feat(ui): Accounts screen shows your accounts (default first, SSH key, project count) or an empty state; adding comes in the next patch
 - feat(ui): typed data layer for the engine state (accounts, projects, rules) with one store that keeps the old data when an action fails
 - feat(ui): every screen text now comes from a key (`ui/src/i18n`), with English fallback ready for French and Arabic in Sprint 6

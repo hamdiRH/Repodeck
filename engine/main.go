@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/rand"
 	_ "embed"
 	"encoding/hex"
@@ -493,7 +494,7 @@ func slow(name string, q request) (map[string]any, error) {
 		}
 		return map[string]any{"message": "Push access OK (dry run, nothing was uploaded)"}, nil
 	}
-	p, err := find(c, q.ID)
+	p, draft, err := accountFor(c, name, q)
 	if err != nil {
 		return nil, err
 	}
@@ -551,7 +552,7 @@ func slow(name string, q request) (map[string]any, error) {
 				return nil, err
 			}
 			if _, err := os.Stat(key); errors.Is(err, os.ErrNotExist) {
-				if _, err := run(30*time.Second, "ssh-keygen", "-t", "ed25519", "-f", key, "-N", "", "-C", p.Email); err != nil {
+				if _, err := run(30*time.Second, "ssh-keygen", "-t", "ed25519", "-f", key, "-N", "", "-C", cmp.Or(p.Email, p.Username)); err != nil {
 					return nil, err
 				}
 			}
@@ -559,6 +560,10 @@ func slow(name string, q request) (map[string]any, error) {
 		pub, err := os.ReadFile(key + ".pub")
 		if err != nil {
 			return nil, errors.New("public key not found: " + key + ".pub")
+		}
+		if draft {
+			// not saved yet: the dialog keeps the key path and saves it with the account at the end
+			return map[string]any{"message": "", "publicKey": string(pub), "sshKey": key}, nil
 		}
 		q.Profile = p
 		q.Profile.SSHKey = key
