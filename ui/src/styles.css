@@ -51,4 +51,13 @@ button { font: inherit; color: inherit; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-3); padding: 18px; }
 .card p { margin: 0; }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.pill.ok { color: var(--success); background: var(--success-bg); }
+.card.empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; max-width: 560px; }
+.card.empty h2 { margin: 0; font: 600 18px var(--font-title); }
+.btn-primary:disabled { opacity: .5; cursor: not-allowed; filter: none; }
+.account-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.card.account { display: flex; align-items: center; gap: 14px; padding: 14px 18px; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; flex: none; }
+.account-main { display: flex; flex-direction: column; min-width: 0; }
+.account-title { display: flex; align-items: center; gap: 8px; }
+: reduce) { * { transition: none !important; } }

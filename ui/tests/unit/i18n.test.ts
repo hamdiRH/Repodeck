@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { en } from '../../src/i18n/en'
-import { t, hasKey, registerLocale, setLocale, getLocale, type TextKey } from '../../src/i18n'
+import { t, tn, hasKey, registerLocale, setLocale, getLocale, type TextKey } from '../../src/i18n'
 
 const src = join(import.meta.dirname, '../../src')
 const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]))
@@ -51,6 +51,20 @@ test('every key used in the code exists in en.ts', () => {
   }
   assert.ok(used.size > 20, 'found the t() calls')
   for (const k of used) assert.ok(k in en, `missing key ${k}`)
+})
+
+test('every plural text has both a .one and a .other form', () => {
+  const bases = new Set<string>()
+  for (const f of code) for (const m of readFileSync(f, 'utf8').matchAll(/\btn\(\s*'([^']+)'/g)) bases.add(m[1]!)
+  assert.ok(bases.size >= 2)
+  for (const b of bases) assert.ok(`${b}.one` in en && `${b}.other` in en, b)
+  for (const k of Object.keys(en)) if (k.endsWith('.one')) assert.ok(`${k.slice(0, -4)}.other` in en, k)
+})
+
+test('tn picks one or other and fills {n}', () => {
+  assert.equal(tn('accounts.count', 1), '1 account')
+  assert.equal(tn('accounts.count', 0), '0 accounts')
+  assert.equal(tn('accounts.projects', 12), '12 projects')
 })
 
 test('keys named in nav.ts exist', async () => {

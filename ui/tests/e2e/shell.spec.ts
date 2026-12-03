@@ -57,7 +57,9 @@ test('sidebar navigation changes the page and marks the current item', async ({ 
     await page.getByRole('button', { name: label }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(label)
     await expect(page.getByRole('button', { name: label })).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByTestId('planned')).toContainText(sprint)
+    // Accounts is a real screen now, so it has no "Planned" pill
+    if (label === 'Accounts') await expect(page.getByTestId('planned')).toHaveCount(0)
+    else await expect(page.getByTestId('planned')).toContainText(sprint)
   }
   await expect(page.getByRole('button', { name: 'Dashboard' })).not.toHaveAttribute('aria-current', 'page')
 })
