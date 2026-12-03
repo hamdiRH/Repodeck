@@ -77,7 +77,7 @@ test('components have no hard-coded visible text', () => {
   for (const f of code.filter((x) => x.includes(`${join('src', 'components')}`) || x.endsWith('App.tsx'))) {
     const s = readFileSync(f, 'utf8')
     // text between tags, e.g. >Save< (entities like &#8212; and {expressions} are fine)
-    for (const m of s.matchAll(/>\s*([A-Za-z][^<>{}]*[A-Za-z.!?])\s*</g)) bad.push(`${f}: ${m[1]}`)
+    for (const m of s.matchAll(/(?<!=)>\s*([A-Za-z][^<>{}]*[A-Za-z.!?])\s*</g)) bad.push(`${f}: ${m[1]}`)
     // text in these attributes
     for (const m of s.matchAll(/\b(aria-label|title|placeholder|alt)="([^"]+)"/g)) bad.push(`${f}: ${m[1]}="${m[2]}"`)
   }

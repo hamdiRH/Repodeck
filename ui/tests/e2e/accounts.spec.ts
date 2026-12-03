@@ -11,12 +11,12 @@ async function withState(page: Page, state: Record<string, unknown>) {
   await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'connected')
 }
 
-test('a fresh engine shows the empty state with a disabled Add button', async ({ page }) => {
+test('a fresh engine shows the empty state with an Add button', async ({ page }) => {
   await page.goto(`/?engine=${ENGINE}&token=${TOKEN}#/accounts`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accounts')
   await expect(page.getByTestId('accounts-empty')).toContainText('No GitHub account yet')
   await expect(page.getByTestId('accounts-empty')).toContainText('never saved by Repodeck')
-  await expect(page.getByTestId('add-account')).toBeDisabled()
+  await expect(page.getByTestId('add-account')).toBeEnabled()
   await expect(page.getByTestId('accounts-list')).toHaveCount(0)
 })
 
@@ -62,6 +62,7 @@ test('offline: the page says why instead of showing an empty list', async ({ pag
   await page.goto(`/?engine=${ENGINE}&token=wrong-token-123456#/accounts`)
   await expect(page.getByTestId('accounts-offline')).toContainText('engine is not connected')
   await expect(page.getByTestId('accounts-empty')).toHaveCount(0)
+  await expect(page.getByTestId('add-account')).toBeDisabled()
 })
 
 test('an engine error is shown, not hidden', async ({ page }) => {

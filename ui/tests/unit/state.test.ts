@@ -52,3 +52,18 @@ test('the store keeps the old state when an action fails, and tells the reason',
   assert.equal(seen.length, 4)
   assert.equal(store.get().error, '')
 })
+
+test('an answer that is only a message (sign-in actions) does not wipe the data on screen', async () => {
+  const store = new AppStore({ call: async (name: string) => (name === 'login' ? { message: 'Sign-in finished' } : { message: '', profiles: [{ id: 'a1' }] }) } as never)
+  await store.refresh()
+  await store.run('login', { id: 'a1' })
+  assert.equal(store.get().state?.accounts.length, 1)
+  assert.equal(store.get().message, 'Sign-in finished')
+})
+
+test('ask does not touch the state, and passes errors on', async () => {
+  const store = new AppStore({ call: async (name: string) => { if (name === 'bad') throw new Error('nope'); return { sshKey: '/k' } } } as never)
+  assert.deepEqual(await store.ask('keygen', {}), { sshKey: '/k' })
+  assert.equal(store.get().state, null)
+  await assert.rejects(() => store.ask('bad'), /nope/)
+})
