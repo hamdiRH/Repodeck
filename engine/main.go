@@ -77,7 +77,8 @@ type request struct {
 	App       string     `json:"app"`
 	Lang      string     `json:"lang"`
 	Data      string     `json:"data"`
-	Kind      string     `json:"kind"` // update calls: "setup" or "portable"
+	Depth     int        `json:"depth"` // scan: folder levels to search (0 = saved or default)
+	Kind      string     `json:"kind"`  // update calls: "setup" or "portable"
 	Git       gitRequest `json:"git"`
 }
 
@@ -107,7 +108,7 @@ func state(c Config) map[string]any {
 	}
 	return map[string]any{"profiles": c.Profiles, "folders": c.Folders, "repos": repos, "default": def, "warning": warn, "theme": c.Theme,
 		"view": c.View, "terminal": c.Terminal, "cmderPath": c.CmderPath, "removed": len(c.Removed),
-		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "lang": c.Lang, "tray": trayActive.Load(), "version": version, "buildId": buildID(), "channel": channel}
+		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "scanDepth": scanDepthOr(0, c.ScanDepth), "lang": c.Lang, "tray": trayActive.Load(), "version": version, "buildId": buildID(), "channel": channel}
 }
 
 func find(c Config, id string) (Profile, error) {
@@ -335,13 +336,16 @@ func action(name string, q request) (map[string]any, error) {
 		if q.All {
 			folders = drives()
 		}
+		c.ScanDepth = scanDepthOr(q.Depth, c.ScanDepth)
 		known := c.Repos
-		c.Repos = merge(known, scan(folders), c.Removed)
+		c.Repos = merge(known, scan(folders, c.ScanDepth), c.Removed)
 		added := slices.DeleteFunc(slices.Clone(c.Repos), func(p string) bool { return hasPath(known, p) })
 		done, failed := assignMany(c, matches(c, added))
 		if len(failed) > 0 {
 			extra["failed"] = failed
 		}
+		extra["added"] = len(added)
+		extra["addedPaths"] = added
 		msg = fmt.Sprintf("%d new, %d GitHub projects in the list", len(added), len(c.Repos))
 		if done > 0 {
 			msg += fmt.Sprintf(". Rules set the account on %d", done)
@@ -648,6 +652,8 @@ func handler(host, token string, quit func()) http.Handler {
 			case "quit":
 				defer quit()
 				res = map[string]any{}
+			case "scan-progress":
+				res = scanProgress() // does not take the lock: it is read while a scan runs
 			case "update-check":
 				res, err = updateCheck(r.Context(), q)
 			case "update-download":

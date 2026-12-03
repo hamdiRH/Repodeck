@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): Projects screen with Scan folders (folder list, depth, live progress, list of new projects); the scan only reads
+- feat(engine): scan depth limit (saved), scan-progress action, and the list of new projects in the scan answer
 - feat(ui): Accounts shows each account's health (saved login, expired login, SSH key) and a "needs attention" count; Check, Check all and Sign in again
 - feat(ui): Make default switches the default account (and the GitHub CLI) with Undo
 - test(engine): pins the error texts that the health check reads

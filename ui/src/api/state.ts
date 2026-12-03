@@ -18,6 +18,7 @@ export type AppState = {
   lang: string
   tab: string
   cloneDir: string
+  scanDepth: number
   autostart: boolean
   version: string
   buildId: string
@@ -44,6 +45,7 @@ export function parseState(raw: unknown): AppState {
     lang: str(r.lang),
     tab: str(r.tab),
     cloneDir: str(r.cloneDir),
+    scanDepth: typeof r.scanDepth === 'number' && r.scanDepth > 0 ? Math.floor(r.scanDepth) : 5,
     autostart: r.autostart === true,
     version: str(r.version),
     buildId: str(r.buildId),
