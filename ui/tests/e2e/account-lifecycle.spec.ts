@@ -67,6 +67,27 @@ test('2. a second account is not the default unless asked; the no-reply button f
   expect(s.profiles.find((p) => p.id === s.default)?.username).toBe('alice-e2e')
 })
 
+test('2b. making the second account the default switches it for real, and Undo goes back', async ({ page }) => {
+  const bob = page.getByTestId('account-row').filter({ hasText: 'Work' })
+  await bob.getByTestId('make-default-btn').click()
+  await expect(page.getByTestId('accounts-note')).toContainText('Default account is now Work.')
+  await expect(page.getByTestId('account-row').first()).toContainText('Work') // the default is listed first
+  await expect(page.getByTestId('default-badge')).toHaveCount(1)
+  const s = await state()
+  expect(s.profiles.find((p) => p.id === s.default)?.username).toBe('bob-e2e')
+  await page.getByTestId('undo-default').click()
+  await expect(page.getByTestId('account-row').first()).toContainText('alice-e2e')
+  const back = await state()
+  expect(back.profiles.find((p) => p.id === back.default)?.username).toBe('alice-e2e')
+})
+
+test('2c. a real health check says there is no saved login (nothing is signed in on this machine)', async ({ page }) => {
+  await page.getByTestId('check-all').click()
+  const alice = page.getByTestId('account-row').filter({ hasText: 'alice-e2e' })
+  await expect(alice.getByTestId('health-login')).toHaveText('No saved login. Sign in.')
+  await expect(page.getByTestId('attention')).toHaveText('2 accounts need attention')
+})
+
 test('3. step 3 refuses a missing name or a bad email and says why; no-reply errors are shown', async ({ page }) => {
   await addAccount(page, { user: 'carol-e2e', name: '', stopAtStep3: true })
   await page.getByTestId('add-email').fill('not-an-email')

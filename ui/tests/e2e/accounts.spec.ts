@@ -7,6 +7,7 @@ const TOKEN = 'e2e-token-0123456789'
 // so other tests can run beside these ones; adding accounts for real is tested with the add flow.
 async function withState(page: Page, state: Record<string, unknown>) {
   await page.route('**/api/state', (r) => r.fulfill({ json: { message: '', ...state } }))
+  await page.route('**/api/status', (r) => r.fulfill({ json: { gcm: [], gcmAvailable: true, gh: {} } }))
   await page.goto(`/?engine=${ENGINE}&token=${TOKEN}#/accounts`)
   await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'connected')
 }
