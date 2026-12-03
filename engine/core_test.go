@@ -48,7 +48,7 @@ func TestFlow(t *testing.T) {
 	mk("other", "https://gitlab.com/me/c.git")
 	mustGit(t, "-C", a, "config", "user.email", "before@x.com")
 
-	if got := scan([]string{home}); len(got) != 2 {
+	if got := scan([]string{home}, 0); len(got) != 2 {
 		t.Fatalf("scan: %v", got)
 	}
 	key := filepath.Join(home, "it's a key")
