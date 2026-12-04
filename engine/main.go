@@ -78,6 +78,7 @@ type request struct {
 	Lang      string     `json:"lang"`
 	Data      string     `json:"data"`
 	Tags      []string   `json:"tags"`
+	Files     bool       `json:"files"` // browse: list files too
 	Depth     int        `json:"depth"` // scan: folder levels to search (0 = saved or default)
 	Kind      string     `json:"kind"`  // update calls: "setup" or "portable"
 	Git       gitRequest `json:"git"`
@@ -678,6 +679,8 @@ func handler(host, token string, quit func()) http.Handler {
 				res = map[string]any{}
 			case "scan-progress":
 				res = scanProgress() // does not take the lock: it is read while a scan runs
+			case "browse":
+				res, err = browse(q.Path, q.Files) // read only, no lock
 			case "update-check":
 				res, err = updateCheck(r.Context(), q)
 			case "update-download":

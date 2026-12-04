@@ -75,6 +75,11 @@ export class Engine {
     return data as T
   }
 
+  /** Address of the account picture. The engine fetches it from GitHub and keeps a copy; only the engine talks to GitHub. */
+  avatarUrl(username: string): string {
+    return `${this.conn.baseUrl}/avatar?t=${encodeURIComponent(this.conn.token)}&u=${encodeURIComponent(username)}`
+  }
+
   async health(): Promise<Health> {
     const res = await this.fetcher(`${this.conn.baseUrl}/api/v1/health`)
     if (!res.ok) throw new EngineError(`Health check failed (${res.status}).`, res.status)
