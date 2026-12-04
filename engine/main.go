@@ -526,6 +526,12 @@ func slow(name string, q request) (map[string]any, error) {
 			return nil, err
 		}
 		return map[string]any{"message": "GitHub confirms the saved login is " + p.Username}, nil
+	case "repo-list":
+		list, err := listRepos(p.Username)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"repos": list}, nil
 	case "logout":
 		if _, err := run(time.Minute, "git", "credential-manager", "github", "logout", p.Username); err != nil {
 			return nil, errors.New("Sign out failed: " + err.Error())
@@ -676,7 +682,7 @@ func handler(host, token string, quit func()) http.Handler {
 				res, err = updateCheck(r.Context(), q)
 			case "update-download":
 				res, err = updateDownload(r.Context(), q)
-			case "login", "logout", "verify", "gh-login", "gh-logout", "status", "git-status", "git-view", "git-info", "git-diff", "git-commit", "git-sync", "git-branch", "git-discard", "git-patch", "git-undo", "git-query", "git-do", "git-run", "git-output", "git-stop", "terminal", "open", "clone", "keygen", "test-ssh", "test-repo", "all-sync", "no-reply":
+			case "login", "logout", "verify", "gh-login", "gh-logout", "status", "git-status", "git-view", "git-info", "git-diff", "git-commit", "git-sync", "git-branch", "git-discard", "git-patch", "git-undo", "git-query", "git-do", "git-run", "git-output", "git-stop", "terminal", "open", "clone", "keygen", "test-ssh", "test-repo", "all-sync", "no-reply", "repo-list":
 				res, err = slow(name, q)
 			default:
 				res, err = action(name, q)

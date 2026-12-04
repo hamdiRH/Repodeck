@@ -1,6 +1,10 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): Clone repository window (type owner/repo or an address, or choose from your GitHub repositories; account suggested from the owner; HTTPS or SSH; destination folder)
+- feat(engine): repo-list action (names of the repositories a saved login can see; the token never leaves the engine)
+- feat(ui): each project has an account choice, and a "Use <account>" button when the project belongs to another account's owner
+- test: clone and repo list (Go), address and account helpers (unit), Clone window and account choice (e2e, mocked and on the real engine)
 - feat(ui): Projects list with Git status (changed, to pull, to push, folder missing), account, warnings, search, filters, favourites, tags and collections
 - feat(engine): tags and collections (saved in Repodeck settings only); removing a project also removes it from tags, collections and favourites
 - feat(ui): Projects screen with Scan folders (folder list, depth, live progress, list of new projects); the scan only reads

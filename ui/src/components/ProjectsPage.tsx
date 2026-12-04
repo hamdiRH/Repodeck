@@ -5,6 +5,8 @@ import { t, tn } from '../i18n'
 import { NO_FILTERS, STATUS_FILTERS, accountLabelOf, statusOf, tagCounts, visibleProjects, type Filters, type GitInfo, type StatusFilter } from '../projects'
 import type { ScanResult } from '../scan'
 import { useGitStatus } from '../useGitStatus'
+import { betterAccount, accountName } from '../clone'
+import { CloneDialog } from './CloneDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { PageHead } from './Page'
 import { ProjectEditDialog } from './ProjectEditDialog'
@@ -18,6 +20,7 @@ const reason = (e: unknown): string => (e instanceof Error ? e.message : String(
 /** The Projects screen: scan, search and filters, and the list with status, account, tags and favourites. */
 export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
   const [scanning, setScanning] = useState(false)
+  const [cloning, setCloning] = useState(false)
   const [last, setLast] = useState<ScanResult | null>(null)
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const [editing, setEditing] = useState<Project | null>(null)
@@ -51,6 +54,11 @@ export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
       await refresh()
     }
   }
+  /** An empty id means the project follows the default account. */
+  const setAccount = async (p: Project, id: string) => {
+    setProblem('')
+    try { await ask('assign', { path: p.path, id }) } catch (e) { setProblem(reason(e)) } finally { await refresh() }
+  }
   const deleteCollection = async () => {
     try { await ask('collection-delete', { id: filters.collection }) } finally { await refresh() }
     setFilters({ ...filters, collection: '' })
@@ -60,6 +68,7 @@ export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
     <section className="page" aria-labelledby="page-title">
       <PageHead item={item}>
         {state && count > 0 && <span className="muted" data-testid="projects-count">{tn('projects.count', count)}</span>}
+        <button type="button" className="btn" data-testid="open-clone" disabled={!state} onClick={() => setCloning(true)}>{t('projects.clone')}</button>
         <button type="button" className="btn-primary" data-testid="open-scan" disabled={!state} onClick={() => setScanning(true)}>{t('projects.scan')}</button>
       </PageHead>
       {!connected && <div className="card" data-testid="projects-offline"><p className="muted">{t('projects.offline')}</p></div>}
@@ -105,7 +114,7 @@ export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
           {status.error && <p className="bad" role="alert" data-testid="status-error">{t('projects.error', { reason: status.error })}</p>}
           {shown.length === 0 && <div className="card" data-testid="projects-nomatch"><p className="muted">{t('projects.noMatch')}</p></div>}
           <ul className="account-list" aria-label={t('projects.list')} data-testid="projects-list">
-            {shown.map((p) => <ProjectRow key={p.path} p={p} state={state} git={status.git[p.path]} loading={status.loading} onFavorite={() => void toggleFavorite(p)} onEdit={() => setEditing(p)} />)}
+            {shown.map((p) => <ProjectRow key={p.path} p={p} state={state} git={status.git[p.path]} loading={status.loading} onFavorite={() => void toggleFavorite(p)} onEdit={() => setEditing(p)} onAccount={(id) => void setAccount(p, id)} />)}
           </ul>
         </>
       )}
@@ -113,6 +122,7 @@ export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
       {scanning && state && (
         <ScanDialog initialFolders={state.folders} initialDepth={state.scanDepth} ask={ask} onScanned={(r) => { setLast(r); void refresh() }} onClose={() => setScanning(false)} />
       )}
+      {cloning && state && <CloneDialog state={state} ask={ask} onCloned={() => void refresh()} onClose={() => setCloning(false)} />}
       {editing && state && <ProjectEditDialog project={editing} state={state} save={(tg, ids, fresh) => saveEdit(editing, tg, ids, fresh)} onClose={() => setEditing(null)} />}
       {deleting && collection && (
         <ConfirmDialog title={t('collection.delete.title', { name: collection.name })} body={t('collection.delete.body')} confirm={t('collection.delete.confirm')} cancel={t('collection.delete.cancel')}
@@ -122,10 +132,11 @@ export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
   )
 }
 
-function ProjectRow({ p, state, git, loading, onFavorite, onEdit }: { p: Project; state: AppState; git: GitInfo | undefined; loading: boolean; onFavorite: () => void; onEdit: () => void }) {
+function ProjectRow({ p, state, git, loading, onFavorite, onEdit, onAccount }: { p: Project; state: AppState; git: GitInfo | undefined; loading: boolean; onFavorite: () => void; onEdit: () => void; onAccount: (id: string) => void }) {
   const fav = state.favorites.includes(p.path)
   const kind = statusOf(p, git)
   const acct = accountLabelOf(p, state)
+  const better = betterAccount(p, state)
   const tags = state.tags[p.path] ?? []
   const cols = state.collections.filter((c) => c.paths.includes(p.path))
   const text =
@@ -159,6 +170,16 @@ function ProjectRow({ p, state, git, loading, onFavorite, onEdit }: { p: Project
           <span className="muted" data-testid="project-account">{acct.label ? (acct.isDefault ? t('projects.account.default', { label: acct.label }) : acct.label) : t('projects.account.none')}</span>
           {p.warnings.length > 0 && <span className="pill warn" data-testid="project-warnings" title={p.warnings.join('\n')}>{tn('projects.warning', p.warnings.length)}</span>}
         </div>
+        <select data-testid="project-account-select" aria-label={t('projects.account.change', { name: p.name })} value={p.account} disabled={p.missing} onChange={(e: { target: { value: string } }) => onAccount(e.target.value)}>
+          <option value="">{t('projects.account.follow', { label: state.accounts.find((a) => a.id === state.defaultAccount) ? accountName(state.accounts.find((a) => a.id === state.defaultAccount)!) : '-' })}</option>
+          {state.accounts.map((a) => <option key={a.id} value={a.id}>{accountName(a)}</option>)}
+        </select>
+        {better && !p.missing && (
+          <div className="row" data-testid="project-better">
+            <small className="warn">{t('projects.account.hint', { owner: p.github.split('/')[0] ?? '', label: acct.label || '-' })}</small>
+            <button type="button" className="btn" data-testid="project-use-better" aria-label={t('projects.account.use.aria', { label: accountName(better), name: p.name })} onClick={() => onAccount(better.id)}>{t('projects.account.use', { label: accountName(better) })}</button>
+          </div>
+        )}
         <button type="button" className="btn" data-testid="project-edit" aria-label={t('projects.edit.aria', { name: p.name })} onClick={onEdit}>{t('projects.edit')}</button>
       </div>
     </li>
