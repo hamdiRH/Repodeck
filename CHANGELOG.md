@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): Projects list with Git status (changed, to pull, to push, folder missing), account, warnings, search, filters, favourites, tags and collections
+- feat(engine): tags and collections (saved in Repodeck settings only); removing a project also removes it from tags, collections and favourites
 - feat(ui): Projects screen with Scan folders (folder list, depth, live progress, list of new projects); the scan only reads
 - feat(engine): scan depth limit (saved), scan-progress action, and the list of new projects in the scan answer
 - feat(ui): Accounts shows each account's health (saved login, expired login, SSH key) and a "needs attention" count; Check, Check all and Sign in again
