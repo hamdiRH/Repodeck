@@ -57,7 +57,7 @@ button { font: inherit; color: inherit; }
 .btn-primary:disabled { opacity: .5; cursor: not-allowed; filter: none; }
 .account-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .card.account { display: flex; align-items: center; gap: 14px; padding: 14px 18px; }
-.avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; flex: none; }
+.avatar { position: relative; overflow: hidden; width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; flex: none; }
 .account-main { display: flex; flex-direction: column; min-width: 0; }
 .account-title { display: flex; align-items: center; gap: 8px; }
 
@@ -100,6 +100,11 @@ button { font: inherit; color: inherit; }
 .health-bar { align-items: center; }
 .card.note { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
 .card.note.bad { border-color: var(--danger); }
+.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.modal-backdrop.top { z-index: 60; }
+.browse-list { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-2); }
+.browse-item { width: 100%; text-align: left; background: transparent; color: var(--text); border: 0; border-radius: var(--radius-1); padding: 6px 8px; font: inherit; cursor: pointer; display: flex; gap: 8px; }
+.browse-item:hover, .browse-item.on { background: var(--surface-2); }
 .folder-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .folder-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-2); }
 .grow { flex: 1; min-width: 0; }

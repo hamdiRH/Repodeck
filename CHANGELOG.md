@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): Browse button for folders and files (Scan folders, Clone download folder, SSH key file); typing a path still works
+- feat(engine): browse action (read only list of folders, and files when asked)
+- feat(ui): GitHub profile pictures on accounts (through the engine, cached; the coloured letter stays as fallback); app window may load pictures from the local engine
 - feat(ui): Clone repository window (type owner/repo or an address, or choose from your GitHub repositories; account suggested from the owner; HTTPS or SSH; destination folder)
 - feat(engine): repo-list action (names of the repositories a saved login can see; the token never leaves the engine)
 - feat(ui): each project has an account choice, and a "Use <account>" button when the project belongs to another account's owner

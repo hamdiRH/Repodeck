@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { TitleBar } from './components/TitleBar'
 import { Sidebar } from './components/Sidebar'
 import { Page } from './components/Page'
@@ -9,6 +9,7 @@ import { applyTheme, loadTheme, saveTheme, type Theme } from './theme'
 import { useEngine } from './useEngine'
 import { useAppState } from './useAppState'
 import { useUpdate } from './useUpdate'
+import { AvatarSource } from './components/Avatar'
 
 export function App() {
   const [theme, setTheme] = useState<Theme>(loadTheme)
@@ -34,7 +35,10 @@ export function App() {
   }, [])
 
   const item = NAV.find((n) => n.id === page) ?? NAV[0]!
+  const engine = status.kind === 'connected' ? status.engine : null
+  const avatarSource = useMemo(() => (engine ? (u: string) => engine.avatarUrl(u) : null), [engine])
   return (
+    <AvatarSource.Provider value={avatarSource}>
     <div className="app">
       <TitleBar buildId={buildId} />
       <div className="body">
@@ -42,5 +46,6 @@ export function App() {
         <main className="main" data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}>{item.id === 'projects' ? <ProjectsPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} refresh={data.refresh} /> : item.id === 'accounts' ? <AccountsPage item={item} connected={status.kind === 'connected'} state={data.state} error={data.error} ask={data.ask} refresh={data.refresh} /> : <Page item={item} />}</main>
       </div>
     </div>
+    </AvatarSource.Provider>
   )
 }

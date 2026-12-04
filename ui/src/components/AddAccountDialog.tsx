@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { startFolder } from '../browse'
 import { t } from '../i18n'
+import { Avatar } from './Avatar'
+import { BrowseButton } from './BrowseDialog'
 import { COLORS, METHODS, START, canLeaveStep1, canLeaveStep2, canLeaveStep3, draftBody, edit, identityError, usernameError, usesSsh, type Draft } from '../addAccount'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
@@ -136,7 +139,10 @@ export function AddAccountDialog({ existing, ask, save, onClose }: Props) {
               <>
                 <label className="field">
                   <span>{t('add.signin.ssh.path')}</span>
-                  <input data-testid="ssh-path" value={d.sshKey} autoComplete="off" spellCheck={false} onChange={(e: { target: { value: string } }) => setD(edit(d, { sshKey: e.target.value }))} />
+                  <div className="row">
+                    <input className="grow" data-testid="ssh-path" value={d.sshKey} autoComplete="off" spellCheck={false} onChange={(e: { target: { value: string } }) => setD(edit(d, { sshKey: e.target.value }))} />
+                    <BrowseButton mode="file" start={startFolder(d.sshKey, 'file')} ask={ask} testid="ssh-browse" label={t('add.signin.ssh.browse.aria')} onPick={(p) => setD(edit(d, { sshKey: p }))} />
+                  </div>
                   <small className="muted">{t('add.signin.ssh.pathHint')}</small>
                 </label>
                 <div className="row"><button type="button" className="btn" data-testid="signin-test-ssh" disabled={busy || d.sshKey.trim() === ''} onClick={() => void step('test', 'test-ssh', () => ({ ...d, signedIn: true }))}>{t('add.signin.ssh.test')}</button></div>
@@ -186,7 +192,7 @@ export function AddAccountDialog({ existing, ask, save, onClose }: Props) {
           <div className="modal-body" data-testid="review">
             <p><strong>{t('add.review.title')}</strong></p>
             <div className="card review">
-              <span className="avatar" aria-hidden="true" style={{ background: d.color }}>{(Array.from(d.label.trim() || d.username.trim())[0] ?? '?').toUpperCase()}</span>
+              <Avatar username={d.username.trim()} color={d.color} initial={(Array.from(d.label.trim() || d.username.trim())[0] ?? '?').toUpperCase()} />
               <div className="account-main">
                 <strong data-testid="review-label">{d.label.trim() || d.username.trim()}</strong>
                 <span className="muted mono">@{d.username.trim()}</span>

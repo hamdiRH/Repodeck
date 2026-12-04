@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { t, tn } from '../i18n'
+import { BrowseButton } from './BrowseDialog'
+import { startFolder } from '../browse'
 import { MAX_DEPTH, MIN_DEPTH, addFolder, clampDepth, leaf, parseProgress, parseResult, type ScanProgress, type ScanResult } from '../scan'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
@@ -34,8 +36,8 @@ export function ScanDialog({ initialFolders, initialDepth, ask, onScanned, onClo
     return () => window.clearInterval(id)
   }, [running, ask])
 
-  const add = () => {
-    const r = addFolder(folders, input)
+  const add = (value: string = input) => {
+    const r = addFolder(folders, value)
     if (!r.ok) { if (r.reason !== 'empty') setInputErr(r.reason); return }
     setFolders(r.folders)
     setInput('')
@@ -79,7 +81,8 @@ export function ScanDialog({ initialFolders, initialDepth, ask, onScanned, onClo
               <input data-testid="scan-input" className="grow" value={input} disabled={running} autoComplete="off" spellCheck={false} aria-invalid={inputErr !== ''}
                 onChange={(e: { target: { value: string } }) => { setInput(e.target.value); setInputErr('') }}
                 onKeyDown={(e: { key: string }) => { if (e.key === 'Enter') add() }} />
-              <button type="button" className="btn" data-testid="scan-add" disabled={running} onClick={add}>{t('scan.add')}</button>
+              <BrowseButton mode="folder" start={startFolder(input, 'folder')} ask={ask} disabled={running} testid="scan-browse" label={t('scan.browse.aria')} onPick={(p) => add(p)} />
+              <button type="button" className="btn" data-testid="scan-add" disabled={running} onClick={() => add()}>{t('scan.add')}</button>
             </div>
             <small className={inputErr ? 'bad' : 'muted'} data-testid="scan-input-hint">{inputErr ? t(inputErr === 'relative' ? 'scan.err.relative' : 'scan.err.duplicate') : t('scan.add.hint')}</small>
           </label>

@@ -6,6 +6,7 @@ import { saveBody, type Draft } from '../addAccount'
 import { LOGIN_TEXT, SSH_TEXT } from '../health'
 import { useHealth } from '../useHealth'
 import { t, tn } from '../i18n'
+import { Avatar } from './Avatar'
 import { PageHead } from './Page'
 import { AddAccountDialog } from './AddAccountDialog'
 import { RemoveAccountDialog } from './RemoveAccountDialog'
@@ -99,7 +100,7 @@ export function AccountsPage({ item, connected, state, error, ask, refresh }: Pr
         <ul className="account-list" aria-label={t('accounts.list')} data-testid="accounts-list">
           {views.map((v) => (
             <li key={v.id} className="card account" data-testid="account-row" data-account={v.id} data-default={v.isDefault}>
-              <span className="avatar" aria-hidden="true" style={v.color ? { background: v.color } : undefined}>{v.initial}</span>
+              <Avatar username={v.username} color={v.color} initial={v.initial} />
               <div className="account-main">
                 <div className="account-title">
                   <strong>{v.label}</strong>

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AppState } from '../api/state'
 import { accountName, filterRepos, isAbsolute, parseRepoInput, parseRepoList, suggestAccount, type RemoteRepo } from '../clone'
+import { startFolder } from '../browse'
 import { t } from '../i18n'
+import { BrowseButton } from './BrowseDialog'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
 type Props = { state: AppState; ask: Ask; onCloned: () => void; onClose: () => void }
@@ -115,7 +117,10 @@ export function CloneDialog({ state, ask, onCloned, onClose }: Props) {
           </label>
           <label className="field">
             <span>{t('clone.dest')}</span>
-            <input data-testid="clone-dest" value={dest} disabled={running} autoComplete="off" spellCheck={false} aria-invalid={dest.trim() !== '' && !destOk} onChange={(e: { target: { value: string } }) => setDest(e.target.value)} />
+            <div className="row">
+              <input className="grow" data-testid="clone-dest" value={dest} disabled={running} autoComplete="off" spellCheck={false} aria-invalid={dest.trim() !== '' && !destOk} onChange={(e: { target: { value: string } }) => setDest(e.target.value)} />
+              <BrowseButton mode="folder" start={startFolder(dest, 'folder')} ask={ask} disabled={running} testid="clone-browse" label={t('clone.dest.browse.aria')} onPick={setDest} />
+            </div>
             <small className={dest.trim() !== '' && !destOk ? 'bad' : 'muted'} data-testid="clone-dest-hint">{dest.trim() !== '' && !destOk ? t('clone.dest.bad') : t('clone.dest.hint')}</small>
           </label>
 
