@@ -5,12 +5,17 @@ export type Account = { id: string; label: string; username: string; name: strin
 export type Rule = { id: string; type: 'folder' | 'owner'; value: string; account: string }
 export type Project = { path: string; name: string; github: string; ssh: boolean; account: string; warnings: string[]; missing: boolean }
 
+export type Collection = { id: string; name: string; paths: string[] }
+
 export type AppState = {
   accounts: Account[]
   rules: Rule[]
   projects: Project[]
   folders: string[]
   favorites: string[]
+  /** The user's own tags, by project path. */
+  tags: Record<string, string[]>
+  collections: Collection[]
   defaultAccount: string
   warning: string
   theme: string
@@ -29,6 +34,9 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 const objs = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : [])
 
+const tagMap = (v: unknown): Record<string, string[]> =>
+  v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, t]) => [k, strs(t)])) : {}
+
 /** Turns the engine's answer into a state the screens can trust: every list is a list, every text is a string. */
 export function parseState(raw: unknown): AppState {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
@@ -38,6 +46,8 @@ export function parseState(raw: unknown): AppState {
     projects: objs(r.repos).map((p) => ({ path: str(p.path), name: str(p.name), github: str(p.github), ssh: p.ssh === true, account: str(p.account), warnings: strs(p.warnings), missing: p.missing === true })),
     folders: strs(r.folders),
     favorites: strs(r.favorites),
+    tags: tagMap(r.tags),
+    collections: objs(r.collections).map((c) => ({ id: str(c.id), name: str(c.name), paths: strs(c.paths) })),
     defaultAccount: str(r.default), // the engine sends the id of the default account, or ''
     warning: str(r.warning),
     theme: str(r.theme),

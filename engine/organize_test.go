@@ -1,0 +1,165 @@
+package main
+
+import (
+	"fmt"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+func twoProjects(t *testing.T) (a, b string) {
+	t.Helper()
+	isolatedGit(t)
+	t.Setenv("APPDATA", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	root := t.TempDir()
+	a, b = filepath.Join(root, "a"), filepath.Join(root, "b")
+	fakeRepo(t, a, "https://github.com/o/a")
+	fakeRepo(t, b, "https://github.com/o/b")
+	if _, err := action("scan", request{Folders: []string{root}}); err != nil {
+		t.Fatal(err)
+	}
+	return
+}
+
+func tagsOf(res map[string]any) map[string][]string {
+	m, _ := res["tags"].(map[string][]string)
+	return m
+}
+func collsOf(res map[string]any) []Collection { c, _ := res["collections"].([]Collection); return c }
+
+func TestCleanTags(t *testing.T) {
+	got, err := cleanTags([]string{" work ", "Work", "client  a", "", "  "})
+	if err != nil || !reflect.DeepEqual(got, []string{"work", "client a"}) {
+		t.Fatalf("%v %v", got, err)
+	}
+	for name, in := range map[string][]string{
+		"too long": {strings.Repeat("x", 25)},
+		"control":  {"a\x00b"},
+		"too many": {"1", "2", "3", "4", "5", "6", "7", "8", "9"},
+	} {
+		if _, err := cleanTags(in); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	// line breaks and runs of spaces become one space
+	if got, err := cleanTags([]string{"a\n  b"}); err != nil || !reflect.DeepEqual(got, []string{"a b"}) {
+		t.Errorf("white space: %v %v", got, err)
+	}
+	if got, err := cleanTags([]string{strings.Repeat("é", 24)}); err != nil || len(got) != 1 {
+		t.Errorf("24 letters should be fine: %v %v", got, err)
+	}
+}
+
+func TestTagsAreSavedPerProjectAndClearedWithNone(t *testing.T) {
+	a, b := twoProjects(t)
+	res, err := action("set-tags", request{Path: a, Tags: []string{"work", "Client A", "work"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tagsOf(res)[a]; !reflect.DeepEqual(got, []string{"work", "Client A"}) {
+		t.Fatalf("tags %v", got)
+	}
+	if _, ok := tagsOf(res)[b]; ok {
+		t.Fatal("the other project got tags")
+	}
+	res, err = action("set-tags", request{Path: a, Tags: nil})
+	if err != nil || len(tagsOf(res)) != 0 {
+		t.Fatalf("not cleared: %v %v", tagsOf(res), err)
+	}
+	if _, err := action("set-tags", request{Path: filepath.Join(a, "..", "zzz"), Tags: []string{"x"}}); err == nil || !strings.Contains(err.Error(), "unknown project") {
+		t.Fatalf("unknown project: %v", err)
+	}
+	if _, err := action("set-tags", request{Path: a, Tags: []string{strings.Repeat("x", 30)}}); err == nil {
+		t.Fatal("long tag accepted")
+	}
+}
+
+func TestCollections(t *testing.T) {
+	a, b := twoProjects(t)
+	res, err := action("collection-save", request{Data: "  Client   A ", Paths: []string{a, a}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := res["collection"].(string)
+	cols := collsOf(res)
+	if len(cols) != 1 || cols[0].ID != id || cols[0].Name != "Client A" || !reflect.DeepEqual(cols[0].Paths, []string{a}) {
+		t.Fatalf("collections %+v", cols)
+	}
+	// change it
+	res, err = action("collection-save", request{ID: id, Data: "Client A", Paths: []string{a, b}})
+	if err != nil || len(collsOf(res)[0].Paths) != 2 {
+		t.Fatalf("update: %v %+v", err, collsOf(res))
+	}
+	// same name (any case) is refused, for a new one but not for itself
+	if _, err := action("collection-save", request{Data: "client a"}); err == nil || !strings.Contains(err.Error(), "already exists") {
+		t.Fatalf("duplicate: %v", err)
+	}
+	for name, q := range map[string]request{
+		"empty name":      {Data: "  "},
+		"long name":       {Data: strings.Repeat("x", 41)},
+		"unknown project": {Data: "X", Paths: []string{"/no/such"}},
+		"unknown id":      {ID: "nope", Data: "Y"},
+	} {
+		if _, err := action("collection-save", q); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	// removing a project takes it out of the collection, tags and favourites
+	action("set-tags", request{Path: b, Tags: []string{"t"}})
+	action("favorite", request{Path: b})
+	res, err = action("remove-project", request{Path: b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := collsOf(res)[0].Paths; !reflect.DeepEqual(got, []string{a}) {
+		t.Fatalf("collection still has the removed project: %v", got)
+	}
+	if len(tagsOf(res)) != 0 || len(res["favorites"].([]string)) != 0 {
+		t.Fatalf("tags %v favourites %v", tagsOf(res), res["favorites"])
+	}
+	// delete
+	res, err = action("collection-delete", request{ID: id})
+	if err != nil || len(collsOf(res)) != 0 {
+		t.Fatalf("delete: %v %v", err, collsOf(res))
+	}
+	if _, err := action("collection-delete", request{ID: id}); err == nil {
+		t.Fatal("deleting twice worked")
+	}
+}
+
+func TestFavouritesToggle(t *testing.T) {
+	a, _ := twoProjects(t)
+	res, _ := action("favorite", request{Path: a})
+	if f := res["favorites"].([]string); len(f) != 1 || f[0] != a {
+		t.Fatalf("%v", f)
+	}
+	res, _ = action("favorite", request{Path: a})
+	if f := res["favorites"].([]string); len(f) != 0 {
+		t.Fatalf("%v", f)
+	}
+}
+
+func TestStateOfOneHundredProjectsIsQuickWhenRepeated(t *testing.T) {
+	isolatedGit(t)
+	t.Setenv("APPDATA", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	root := t.TempDir()
+	for i := range 100 {
+		fakeRepo(t, filepath.Join(root, fmt.Sprintf("r%d", i)), fmt.Sprintf("https://github.com/o/r%d", i))
+	}
+	if _, err := action("scan", request{Folders: []string{root}}); err != nil {
+		t.Fatal(err)
+	}
+	action("state", request{}) // first call fills the caches
+	start := time.Now()
+	res, err := action("state", request{})
+	if err != nil || len(res["repos"].([]Repo)) != 100 {
+		t.Fatalf("%v", err)
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("a repeated state call with 100 projects took %v (limit 1 s)", d)
+	}
+}

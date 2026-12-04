@@ -44,6 +44,9 @@ type Config struct {
 	Lang      string    `json:"lang"`
 	CloneDir  string    `json:"cloneDir"`
 	Favorites []string  `json:"favorites,omitempty"`
+	// Tags (by project path) and Collections are the user's own grouping of projects.
+	Tags        map[string][]string `json:"tags,omitempty"`
+	Collections []Collection        `json:"collections,omitempty"`
 	// ScanDepth is how many folder levels below each scan folder are searched (0 means the default).
 	ScanDepth int `json:"scanDepth,omitempty"`
 }

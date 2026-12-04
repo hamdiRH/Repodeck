@@ -105,4 +105,13 @@ button { font: inherit; color: inherit; }
 .grow { flex: 1; min-width: 0; }
 .field select { padding: 8px 10px; border-radius: var(--radius-2); border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); font: inherit; }
 .modal-body .card { display: flex; flex-direction: column; gap: 6px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar input[type=search], .toolbar select { height: 32px; padding: 0 10px; border-radius: var(--radius-2); border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); font: inherit; }
+.toolbar input[type=search] { min-width: 220px; }
+.card.project { display: flex; align-items: flex-start; gap: 14px; padding: 12px 18px; }
+.star { width: 32px; height: 32px; flex: none; border: 0; background: transparent; color: var(--muted); font-size: 20px; cursor: pointer; border-radius: var(--radius-2); }
+.star.on { color: #fbbf24; }
+.star:hover { background: var(--hover); }
+.chip.alt { color: var(--link); }
+.small { font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

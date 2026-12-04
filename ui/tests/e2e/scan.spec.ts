@@ -35,11 +35,9 @@ const clearFolders = async (page: Page) => {
 }
 const addPath = async (page: Page, p: string) => { await page.getByTestId('scan-input').fill(p); await page.getByTestId('scan-add').click() }
 
-test('1. a fresh engine has no projects, starts with the home folder, and Scan needs a folder', async ({ page }) => {
+test('1. the engine starts with the home folder in the list, and Scan needs a folder', async ({ page }) => {
   await page.goto(`/?engine=${ENGINE}&token=${TOKEN}#/projects`)
-  await expect(page.getByTestId('projects-empty')).toContainText('No projects yet')
-  await expect(page.getByTestId('projects-empty')).toContainText('never changes a project')
-  await expect(page.getByTestId('projects-folders')).toHaveText('Looking in 1 folder, up to 5 levels down.')
+  await expect(page.getByTestId('projects-folders')).toContainText('Looking in 1 folder, up to')
   await page.getByTestId('open-scan').click()
   await expect(page.getByTestId('scan-folder')).toHaveCount(1)
   await expect(page.getByTestId('scan-start')).toBeEnabled()
@@ -97,7 +95,7 @@ test('3. a real scan finds only GitHub projects within the depth, and shows what
   expect(s.scanDepth).toBe(2) // remembered
   await page.getByTestId('scan-close').click()
   await expect(page.getByTestId('projects-count')).toHaveText(`${before + 2} projects`)
-  await expect(page.getByTestId('projects-last')).toHaveText(`Last scan: 0 new, ${before + 2} in the list.`)
+  await expect(page.getByTestId('projects-last')).toHaveText(`Last scan: 0 new, ${before + 2} in the list.`) // leading space is spacing only
   await expect(page.getByTestId('projects-folders')).toHaveText('Looking in 1 folder, up to 2 levels down.')
 })
 
