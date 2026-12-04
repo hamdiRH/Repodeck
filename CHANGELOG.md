@@ -1,6 +1,30 @@
 # Changelog
 
-## 0.2.1 (in progress)
+## 0.3.0 (in progress)
+- feat(ui): Browse button for folders and files (Scan folders, Clone download folder, SSH key file); typing a path still works
+- feat(engine): browse action (read only list of folders, and files when asked)
+- feat(ui): GitHub profile pictures on accounts (through the engine, cached; the coloured letter stays as fallback); app window may load pictures from the local engine
+- feat(ui): Clone repository window (type owner/repo or an address, or choose from your GitHub repositories; account suggested from the owner; HTTPS or SSH; destination folder)
+- feat(engine): repo-list action (names of the repositories a saved login can see; the token never leaves the engine)
+- feat(ui): each project has an account choice, and a "Use <account>" button when the project belongs to another account's owner
+- test: clone and repo list (Go), address and account helpers (unit), Clone window and account choice (e2e, mocked and on the real engine)
+- feat(ui): Projects list with Git status (changed, to pull, to push, folder missing), account, warnings, search, filters, favourites, tags and collections
+- feat(engine): tags and collections (saved in Repodeck settings only); removing a project also removes it from tags, collections and favourites
+- feat(ui): Projects screen with Scan folders (folder list, depth, live progress, list of new projects); the scan only reads
+- feat(engine): scan depth limit (saved), scan-progress action, and the list of new projects in the scan answer
+- feat(ui): Accounts shows each account's health (saved login, expired login, SSH key) and a "needs attention" count; Check, Check all and Sign in again
+- feat(ui): Make default switches the default account (and the GitHub CLI) with Undo
+- test(engine): pins the error texts that the health check reads
+- feat(ui): Add account steps 3 and 4 (colour, display name, commit name and email, GitHub no-reply address, default account, save) and Remove account with a confirmation
+- test: a second engine on port 4181 for e2e tests that save and delete accounts
+- feat(ui): Add account dialog, steps 1 and 2: user name, sign-in method (browser, GitHub CLI, new SSH key, existing SSH key) and a checked sign-in
+- feat(engine): sign-in steps (login, gh-login, keygen, test-ssh, verify) work before the account is saved; nothing is stored until the last step
+- fix(ui): restore the reduced-motion style rule that 0019 cut in half, and add a test for it
+- feat(ui): Accounts screen shows your accounts (default first, SSH key, project count) or an empty state; adding comes in the next patch
+- feat(ui): typed data layer for the engine state (accounts, projects, rules) with one store that keeps the old data when an action fails
+- feat(ui): every screen text now comes from a key (`ui/src/i18n`), with English fallback ready for French and Arabic in Sprint 6
+
+## 0.2.1
 - chore: version 0.2.1. No other change: it is used to test updating from 0.2.0 on a real PC (release rehearsal)
 
 ## 0.2.0

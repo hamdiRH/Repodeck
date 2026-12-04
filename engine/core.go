@@ -16,6 +16,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -43,6 +44,11 @@ type Config struct {
 	Lang      string    `json:"lang"`
 	CloneDir  string    `json:"cloneDir"`
 	Favorites []string  `json:"favorites,omitempty"`
+	// Tags (by project path) and Collections are the user's own grouping of projects.
+	Tags        map[string][]string `json:"tags,omitempty"`
+	Collections []Collection        `json:"collections,omitempty"`
+	// ScanDepth is how many folder levels below each scan folder are searched (0 means the default).
+	ScanDepth int `json:"scanDepth,omitempty"`
 }
 
 const credKey = "credential.https://github.com.username"
@@ -324,10 +330,47 @@ var skip = map[string]bool{"node_modules": true, "appdata": true, "windows": tru
 	"program files (x86)": true, "programdata": true, "$recycle.bin": true, "system volume information": true,
 	"vendor": true, ".cache": true, ".cargo": true, ".rustup": true, ".nuget": true, ".gradle": true}
 
-func scan(folders []string) []string {
+// Scan limits and progress. The walk only reads: it lists folders and looks for a .git entry.
+const (
+	defaultScanDepth = 5
+	maxScanDepth     = 12
+)
+
+// scanDepthOr returns a usable depth: the wanted one, else the saved one, else the default, never above the maximum.
+func scanDepthOr(want, saved int) int {
+	for _, d := range []int{want, saved} {
+		if d > 0 {
+			return min(d, maxScanDepth)
+		}
+	}
+	return defaultScanDepth
+}
+
+// progress of the scan that is running now (or the last one), read by the scan-progress action while the scan holds the lock.
+var progress struct {
+	running atomic.Bool
+	visited atomic.Int64
+	found   atomic.Int64
+	folder  atomic.Value // string: the scan folder being walked
+}
+
+func scanProgress() map[string]any {
+	f, _ := progress.folder.Load().(string)
+	return map[string]any{"running": progress.running.Load(), "visited": progress.visited.Load(), "found": progress.found.Load(), "folder": f}
+}
+
+// scan finds Git projects with a GitHub remote below the folders, at most `depth` levels down. It never writes anything.
+func scan(folders []string, depth int) []string {
+	progress.visited.Store(0)
+	progress.found.Store(0)
+	progress.folder.Store("")
+	progress.running.Store(true)
+	defer progress.running.Store(false)
+	depth = scanDepthOr(depth, 0)
 	found := []string{}
 	for _, root := range folders {
 		root = filepath.Clean(root)
+		progress.folder.Store(root)
 		filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 			if err != nil || !d.IsDir() {
 				return nil // unreadable folders are skipped
@@ -335,9 +378,14 @@ func scan(folders []string) []string {
 			if p != root && (skip[strings.ToLower(d.Name())] || d.Name() == ".git") {
 				return filepath.SkipDir
 			}
+			progress.visited.Add(1)
 			if _, e := os.Stat(filepath.Join(p, ".git")); e == nil {
 				found = append(found, p)
+				progress.found.Add(1)
 				return filepath.SkipDir
+			}
+			if rel, e := filepath.Rel(root, p); e == nil && rel != "." && strings.Count(rel, string(filepath.Separator))+1 >= depth {
+				return filepath.SkipDir // deep enough: look at this folder, not below it
 			}
 			return nil
 		})

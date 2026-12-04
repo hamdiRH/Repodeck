@@ -8,12 +8,13 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = join(root, '.engine')
 mkdirSync(outDir, { recursive: true })
-const bin = join(outDir, process.platform === 'win32' ? 'repodeck-engine.exe' : 'repodeck-engine')
+const port = process.env.ENGINE_PORT || '4180'
+// one binary per port, so two engines can start at the same time without writing the same file
+const bin = join(outDir, `repodeck-engine-${port}${process.platform === 'win32' ? '.exe' : ''}`)
 
 const build = spawnSync('go', ['build', '-o', bin, '.'], { cwd: join(root, '../engine'), stdio: 'inherit' })
 if (build.status !== 0) process.exit(build.status ?? 1)
 
-const port = process.env.ENGINE_PORT || '4180'
 const token = process.env.ENGINE_TOKEN || 'e2e-token-0123456789'
 const origin = process.env.UI_ORIGIN || 'http://127.0.0.1:4173'
 const home = mkdtempSync(join(tmpdir(), 'repodeck-e2e-')) // the engine must not touch the real settings

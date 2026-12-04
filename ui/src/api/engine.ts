@@ -1,5 +1,7 @@
 /** Typed client for the Go engine (the local API). The engine address and token never leave this computer. */
 
+import { t } from '../i18n'
+
 export type InstallKind = 'setup' | 'portable'
 /** `kind` is only there inside the desktop window: it says which update file this install needs. */
 export type EngineConn = { baseUrl: string; token: string; kind?: InstallKind }
@@ -69,8 +71,13 @@ export class Engine {
       body: JSON.stringify(body),
     })
     const data = (await res.json().catch(() => ({}))) as { error?: string }
-    if (!res.ok) throw new EngineError(data.error ?? `The engine answered ${res.status}.`, res.status)
+    if (!res.ok) throw new EngineError(data.error ?? t('error.engineStatus', { status: res.status }), res.status)
     return data as T
+  }
+
+  /** Address of the account picture. The engine fetches it from GitHub and keeps a copy; only the engine talks to GitHub. */
+  avatarUrl(username: string): string {
+    return `${this.conn.baseUrl}/avatar?t=${encodeURIComponent(this.conn.token)}&u=${encodeURIComponent(username)}`
   }
 
   async health(): Promise<Health> {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { discoverEngine, Engine, type EngineState } from './api/engine'
+import { t } from './i18n'
 import { loadBuildId, FALLBACK } from './buildId'
 
 export type EngineStatus =
@@ -26,7 +27,7 @@ export function useEngine(): { status: EngineStatus; buildId: string } {
           return
         } catch (e) {
           if (!alive) return
-          setStatus({ kind: 'offline', reason: e instanceof Error ? e.message : 'The engine did not answer.' })
+          setStatus({ kind: 'offline', reason: e instanceof Error ? e.message : t('error.engineDown') })
         }
       } else if (alive) {
         setStatus({ kind: 'offline', reason })

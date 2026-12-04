@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/rand"
 	_ "embed"
 	"encoding/hex"
@@ -76,7 +77,10 @@ type request struct {
 	App       string     `json:"app"`
 	Lang      string     `json:"lang"`
 	Data      string     `json:"data"`
-	Kind      string     `json:"kind"` // update calls: "setup" or "portable"
+	Tags      []string   `json:"tags"`
+	Files     bool       `json:"files"` // browse: list files too
+	Depth     int        `json:"depth"` // scan: folder levels to search (0 = saved or default)
+	Kind      string     `json:"kind"`  // update calls: "setup" or "portable"
 	Git       gitRequest `json:"git"`
 }
 
@@ -88,6 +92,7 @@ func randomHex(n int) string {
 
 func state(c Config) map[string]any {
 	def := defaultAccount()
+	tags, cols := organizeState(c)
 	repos := make([]Repo, len(c.Repos))
 	each(len(c.Repos), func(i int) {
 		p := c.Repos[i]
@@ -106,7 +111,7 @@ func state(c Config) map[string]any {
 	}
 	return map[string]any{"profiles": c.Profiles, "folders": c.Folders, "repos": repos, "default": def, "warning": warn, "theme": c.Theme,
 		"view": c.View, "terminal": c.Terminal, "cmderPath": c.CmderPath, "removed": len(c.Removed),
-		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "lang": c.Lang, "tray": trayActive.Load(), "version": version, "buildId": buildID(), "channel": channel}
+		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "tags": tags, "collections": cols, "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "scanDepth": scanDepthOr(0, c.ScanDepth), "lang": c.Lang, "tray": trayActive.Load(), "version": version, "buildId": buildID(), "channel": channel}
 }
 
 func find(c Config, id string) (Profile, error) {
@@ -222,6 +227,21 @@ func action(name string, q request) (map[string]any, error) {
 		} else {
 			c.Favorites = append(c.Favorites, q.Path)
 		}
+	case "set-tags":
+		if err := setTags(&c, q.Path, q.Tags); err != nil {
+			return nil, err
+		}
+	case "collection-save":
+		id, err := saveCollection(&c, q.ID, q.Data, q.Paths)
+		if err != nil {
+			return nil, err
+		}
+		extra["collection"] = id
+	case "collection-delete":
+		if err := deleteCollection(&c, q.ID); err != nil {
+			return nil, err
+		}
+		msg = "Collection deleted. The projects in it are not touched"
 	case "autostart":
 		err := setAutostart(q.All)
 		startMu.Lock()
@@ -236,6 +256,7 @@ func action(name string, q request) (map[string]any, error) {
 		}
 		c.Repos = slices.DeleteFunc(c.Repos, func(p string) bool { return p == q.Path })
 		c.Removed = append(c.Removed, q.Path)
+		forgetProject(&c, q.Path)
 		msg = "Removed from the list. No files were touched"
 	case "restore":
 		for _, p := range c.Removed {
@@ -334,13 +355,16 @@ func action(name string, q request) (map[string]any, error) {
 		if q.All {
 			folders = drives()
 		}
+		c.ScanDepth = scanDepthOr(q.Depth, c.ScanDepth)
 		known := c.Repos
-		c.Repos = merge(known, scan(folders), c.Removed)
+		c.Repos = merge(known, scan(folders, c.ScanDepth), c.Removed)
 		added := slices.DeleteFunc(slices.Clone(c.Repos), func(p string) bool { return hasPath(known, p) })
 		done, failed := assignMany(c, matches(c, added))
 		if len(failed) > 0 {
 			extra["failed"] = failed
 		}
+		extra["added"] = len(added)
+		extra["addedPaths"] = added
 		msg = fmt.Sprintf("%d new, %d GitHub projects in the list", len(added), len(c.Repos))
 		if done > 0 {
 			msg += fmt.Sprintf(". Rules set the account on %d", done)
@@ -493,7 +517,7 @@ func slow(name string, q request) (map[string]any, error) {
 		}
 		return map[string]any{"message": "Push access OK (dry run, nothing was uploaded)"}, nil
 	}
-	p, err := find(c, q.ID)
+	p, draft, err := accountFor(c, name, q)
 	if err != nil {
 		return nil, err
 	}
@@ -503,6 +527,12 @@ func slow(name string, q request) (map[string]any, error) {
 			return nil, err
 		}
 		return map[string]any{"message": "GitHub confirms the saved login is " + p.Username}, nil
+	case "repo-list":
+		list, err := listRepos(p.Username)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"repos": list}, nil
 	case "logout":
 		if _, err := run(time.Minute, "git", "credential-manager", "github", "logout", p.Username); err != nil {
 			return nil, errors.New("Sign out failed: " + err.Error())
@@ -551,7 +581,7 @@ func slow(name string, q request) (map[string]any, error) {
 				return nil, err
 			}
 			if _, err := os.Stat(key); errors.Is(err, os.ErrNotExist) {
-				if _, err := run(30*time.Second, "ssh-keygen", "-t", "ed25519", "-f", key, "-N", "", "-C", p.Email); err != nil {
+				if _, err := run(30*time.Second, "ssh-keygen", "-t", "ed25519", "-f", key, "-N", "", "-C", cmp.Or(p.Email, p.Username)); err != nil {
 					return nil, err
 				}
 			}
@@ -559,6 +589,10 @@ func slow(name string, q request) (map[string]any, error) {
 		pub, err := os.ReadFile(key + ".pub")
 		if err != nil {
 			return nil, errors.New("public key not found: " + key + ".pub")
+		}
+		if draft {
+			// not saved yet: the dialog keeps the key path and saves it with the account at the end
+			return map[string]any{"message": "", "publicKey": string(pub), "sshKey": key}, nil
 		}
 		q.Profile = p
 		q.Profile.SSHKey = key
@@ -643,11 +677,15 @@ func handler(host, token string, quit func()) http.Handler {
 			case "quit":
 				defer quit()
 				res = map[string]any{}
+			case "scan-progress":
+				res = scanProgress() // does not take the lock: it is read while a scan runs
+			case "browse":
+				res, err = browse(q.Path, q.Files) // read only, no lock
 			case "update-check":
 				res, err = updateCheck(r.Context(), q)
 			case "update-download":
 				res, err = updateDownload(r.Context(), q)
-			case "login", "logout", "verify", "gh-login", "gh-logout", "status", "git-status", "git-view", "git-info", "git-diff", "git-commit", "git-sync", "git-branch", "git-discard", "git-patch", "git-undo", "git-query", "git-do", "git-run", "git-output", "git-stop", "terminal", "open", "clone", "keygen", "test-ssh", "test-repo", "all-sync", "no-reply":
+			case "login", "logout", "verify", "gh-login", "gh-logout", "status", "git-status", "git-view", "git-info", "git-diff", "git-commit", "git-sync", "git-branch", "git-discard", "git-patch", "git-undo", "git-query", "git-do", "git-run", "git-output", "git-stop", "terminal", "open", "clone", "keygen", "test-ssh", "test-repo", "all-sync", "no-reply", "repo-list":
 				res, err = slow(name, q)
 			default:
 				res, err = action(name, q)
