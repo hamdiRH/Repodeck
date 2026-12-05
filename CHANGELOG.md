@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): Git workspace screen, first part: header (project, path, account, branch, ahead and behind), branches, tags, stashes, history and modifications read from the engine; a Workspace button on every project row (board: Workspace)
+- test: workspace view parsing and address (unit), the screen with answers given by the test and on a real Git repository (e2e)
 - feat(ui): Browse button for folders and files (Scan folders, Clone download folder, SSH key file); typing a path still works
 - feat(engine): browse action (read only list of folders, and files when asked)
 - feat(ui): GitHub profile pictures on accounts (through the engine, cached; the coloured letter stays as fallback); app window may load pictures from the local engine

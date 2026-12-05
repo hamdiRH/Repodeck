@@ -51,6 +51,7 @@ button { font: inherit; color: inherit; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-3); padding: 18px; }
 .card p { margin: 0; }
 
+.pill.info { color: var(--info); background: var(--info-bg); }
 .pill.ok { color: var(--success); background: var(--success-bg); }
 .card.empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; max-width: 560px; }
 .card.empty h2 { margin: 0; font: 600 18px var(--font-title); }
@@ -120,3 +121,32 @@ button { font: inherit; color: inherit; }
 .chip.alt { color: var(--link); }
 .small { font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Git workspace (board: Workspace) */
+.warn { color: var(--warning); }
+.ws-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: space-between; }
+.ws-title { align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.ws-title h2 { margin: 0; font: 600 26px var(--font-title); letter-spacing: -.015em; }
+.ws-grid { display: grid; grid-template-columns: 210px minmax(0, 1fr) 316px; gap: 14px; min-height: 0; align-items: start; }
+.ws-side, .ws-changes, .ws-history { padding: 14px; min-width: 0; }
+.ws-side { display: flex; flex-direction: column; gap: 4px; }
+.ws-changes h2 { margin: 0 0 8px; font: 600 16px var(--font-title); }
+.ws-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ws-list li { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border-radius: var(--radius-1); font-size: 13.5px; min-width: 0; }
+.ws-list li.on { background: var(--surface-2); font-weight: 600; }
+.ws-list li .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-list .code { width: 14px; font-weight: 600; font-size: 12px; flex: none; }
+.ws-list .code.warn { color: var(--warning); } .ws-list .code.ok { color: var(--success); } .ws-list .code.bad { color: var(--danger); } .ws-list .code.muted { color: var(--muted); }
+.lbl { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 10px 4px 2px; }
+.ws-cols, .ws-commit { display: grid; grid-template-columns: minmax(0, 1fr) 96px 104px 64px; gap: 10px; align-items: center; padding: 0 8px; }
+.ws-cols { padding-bottom: 8px; }
+.ws-cols .lbl, .ws-cols.lbl { padding: 0 8px 8px; }
+.ws-commits { list-style: none; margin: 0; padding: 0; }
+.ws-commit { min-height: 44px; border-radius: var(--radius-2); }
+.ws-commit:hover { background: var(--surface-2); }
+.ws-subject { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.chip.ref-head { color: #fff; background: var(--primary); border-color: var(--primary); }
+.chip.ref-tag { color: var(--warning); background: var(--warning-bg); border-color: transparent; }
+.chip.ref-remote { color: var(--muted); }
+.wrap { white-space: pre-wrap; word-break: break-word; }
+@media (max-width: 1100px) { .ws-grid { grid-template-columns: 1fr; } }
