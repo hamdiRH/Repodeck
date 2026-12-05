@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): Fetch, Pull and Push in the workspace header (board: Workspace; Fetch and the word Publish for a branch with no remote branch are added on purpose). Push never forces; a rejected push offers Pull first. A pull where both sides changed asks Merge or Rebase (restore point first). Fix buttons from the engine: pull, link and pull, stash and try again, sign in again, publish
+- test: button rules and fix plans (unit); every button and fix with answers given by the test; real push, fetch, fast-forward pull, rejected push, merge, rebase, conflict, publish and link on real repositories
 - feat(ui): branches and stash in the workspace: filter, New branch (from the current commit or from a chosen branch, remote branch or tag), switch, rename, delete (unmerged work asks again with "Delete anyway" and a restore point), merge and rebase with an explanation first, stash and restore; blocked with a reason during a merge or rebase (board: Workspace)
 - test: branch name rules and choices (unit); every action with answers given by the test; real branches, merge, rename, delete, restore point, remote-only branch, tag and stash on a real repository
 - feat(ui): staging and commit in the workspace: tick files (Stage all), title, description, amend (never after a push), Commit and Commit & Push, a warning for secrets and big files, conflicts and unfinished operations block the commit (board: Workspace)
