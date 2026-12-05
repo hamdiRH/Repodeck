@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): staging and commit in the workspace: tick files (Stage all), title, description, amend (never after a push), Commit and Commit & Push, a warning for secrets and big files, conflicts and unfinished operations block the commit (board: Workspace)
+- test: tick and blocker rules (unit); commit form, secret warning, amend and merge in e2e; real commits, push to a remote and amend on a real repository
 - feat(ui): commit graph with lanes, branch and tag labels, selection (mouse and arrow keys), commit message and files, colored diff of a commit or a modified file, Load more, smooth scrolling for very long histories (board: Workspace; the commit detail has no board yet, see D-33)
 - test: graph drawing, scrolling window and diff colouring (unit); selection, diff, load more, 10 000 commits and a real repository (e2e)
 - feat(ui): Git workspace screen, first part: header (project, path, account, branch, ahead and behind), branches, tags, stashes, history and modifications read from the engine; a Workspace button on every project row (board: Workspace)
