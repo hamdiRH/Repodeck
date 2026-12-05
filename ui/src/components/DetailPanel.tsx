@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { classifyDiff } from '../graph'
 import { t, tn } from '../i18n'
-import { CHANGE_TONE, codeText, parseCommitInfo, parseDiffText, shortHash, type Change, type CommitDetail } from '../workspace'
+import { CHANGE_TONE, codeText, parseCommitInfo, parseDiffText, shortHash, type CommitDetail, type WorkView } from '../workspace'
+import { nextTicks, setAll } from '../staging'
+import { CommitBox } from './CommitBox'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** Right column. Shows the modifications, or the files of the selected commit; a file opens its diff. Reading only. */
-export function DetailPanel({ path, ask, commit, changes, onBack }: { path: string; ask: Ask; commit: string; changes: Change[]; onBack: () => void }) {
+export function DetailPanel({ path, ask, commit, view, onBack, onChanged }: { path: string; ask: Ask; commit: string; view: WorkView; onBack: () => void; onChanged: () => void }) {
+  const changes = view.changes
+  const [ticks, setTicks] = useState<Record<string, boolean>>(() => nextTicks(changes, null))
   const [info, setInfo] = useState<CommitDetail | null>(null)
   const [infoErr, setInfoErr] = useState('')
   const [file, setFile] = useState('')
@@ -16,6 +20,10 @@ export function DetailPanel({ path, ask, commit, changes, onBack }: { path: stri
   const alive = useRef(true)
   const run = useRef(0)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+  // keep the user's ticks when the list is read again; new files get the default
+  useEffect(() => { setTicks((before) => nextTicks(changes, before)) }, [changes])
+  const merging = view.operation === 'merge'
+  const allOn = changes.length > 0 && changes.every((c) => ticks[c.path] || merging)
 
   useEffect(() => {
     setInfo(null); setInfoErr(''); setFile(''); setDiff(null); setDiffErr('')
@@ -39,7 +47,10 @@ export function DetailPanel({ path, ask, commit, changes, onBack }: { path: stri
   return (
     <div className="card ws-changes" aria-label={commit === '' ? t('ws.changes') : t('ws.commit.title', { hash: shortHash(commit) })} data-testid={commit === '' ? 'ws-changes-panel' : 'ws-commit-panel'}>
       {commit === '' ? (
-        <h2>{tn('ws.changes.title', changes.length)}</h2>
+        <div className="row">
+          <h2 className="grow">{tn('ws.changes.title', changes.length)}</h2>
+          {changes.length > 0 && !merging && <button type="button" className="btn sm" data-testid="stage-all" onClick={() => setTicks(setAll(changes, !allOn))}>{allOn ? t('commit.unstageAll') : t('commit.stageAll')}</button>}
+        </div>
       ) : (
         <>
           <div className="row"><h2 className="grow">{t('ws.commit.title', { hash: shortHash(commit) })}</h2><button type="button" className="btn sm" data-testid="ws-back" onClick={onBack}>{t('ws.commit.back')}</button></div>
@@ -58,6 +69,7 @@ export function DetailPanel({ path, ask, commit, changes, onBack }: { path: stri
       <ul className="ws-list" data-testid="ws-changes">
         {files.map((c) => (
           <li key={c.path} data-testid="ws-change" data-code={c.code} className={c.path === file ? 'on' : ''}>
+            {commit === '' && <input type="checkbox" data-testid="ws-tick" aria-label={t('commit.tick.aria', { file: c.path })} checked={merging || !!ticks[c.path]} disabled={merging} onChange={(e: { target: { checked: boolean } }) => setTicks({ ...ticks, [c.path]: e.target.checked })} />}
             <button type="button" className="ws-file" aria-pressed={c.path === file} onClick={() => open(c.path)} title={c.orig ? t('ws.renamed', { from: c.orig }) : t(codeText(c.code))}>
               <span className={`mono code ${CHANGE_TONE[c.code] ?? 'muted'}`}>{c.code}</span>
               <span className="mono small">{c.path}</span>
@@ -65,6 +77,7 @@ export function DetailPanel({ path, ask, commit, changes, onBack }: { path: stri
           </li>
         ))}
       </ul>
+      {commit === '' && <CommitBox path={path} view={view} ticks={ticks} ask={ask} onDone={() => { setFile(''); setDiff(null); onChanged() }} />}
       {diffErr && <p className="bad" role="alert" data-testid="ws-diff-error">{t('ws.error', { reason: diffErr })}</p>}
       {file && diff === null && !diffErr && <p className="muted small" data-testid="ws-diff-loading">{t('ws.diff.loading')}</p>}
       {d && (

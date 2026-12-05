@@ -36,7 +36,7 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
               {loaded.problem.details && <pre className="mono small wrap">{loaded.problem.details}</pre>}
             </div>
           )}
-          {loaded?.kind === 'view' && <Panels view={loaded.view} path={project.path} ask={ask} loading={loading} onMore={loadMore} />}
+          {loaded?.kind === 'view' && <Panels view={loaded.view} path={project.path} ask={ask} loading={loading} onMore={loadMore} onChanged={() => void refresh()} />}
           {!loaded && !error && <div className="card" role="status" data-testid="ws-loading"><p className="muted">{t('ws.loading')}</p></div>}
         </>
       )}
@@ -84,7 +84,7 @@ function Header({ project, state, view }: { project: Project; state: AppState; v
   )
 }
 
-function Panels({ view, path, ask, loading, onMore }: { view: WorkView; path: string; ask: Ask; loading: boolean; onMore: () => void }) {
+function Panels({ view, path, ask, loading, onMore, onChanged }: { view: WorkView; path: string; ask: Ask; loading: boolean; onMore: () => void; onChanged: () => void }) {
   const [selected, setSelected] = useState('')
   const local = view.refs.filter((r) => r.kind === 'local')
   const remote = view.refs.filter((r) => r.kind === 'remote' && !r.name.endsWith('/HEAD'))
@@ -107,7 +107,7 @@ function Panels({ view, path, ask, loading, onMore }: { view: WorkView; path: st
         <ul className="ws-list" data-testid="ws-stashes">{view.stashes.map((s) => <li key={s.hash || s.ref}><span className="mono small">{`${s.ref}: ${s.message}`}</span></li>)}</ul>
       </aside>
       <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMore={onMore} loading={loading} head={view.head} />
-      <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} changes={view.changes} onBack={() => setSelected('')} />
+      <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} view={view} onBack={() => setSelected('')} onChanged={onChanged} />
     </div>
   )
 }
