@@ -4,12 +4,14 @@ import { t, tn } from '../i18n'
 import { CHANGE_TONE, codeText, parseCommitInfo, parseDiffText, shortHash, type CommitDetail, type WorkView } from '../workspace'
 import { nextTicks, setAll } from '../staging'
 import { CommitBox } from './CommitBox'
+import { DiscardAll } from './ToolButtons'
+import type { NoticeData } from './Notice'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** Right column. Shows the modifications, or the files of the selected commit; a file opens its diff. Reading only. */
-export function DetailPanel({ path, ask, commit, view, onBack, onChanged }: { path: string; ask: Ask; commit: string; view: WorkView; onBack: () => void; onChanged: () => void }) {
+export function DetailPanel({ path, ask, commit, view, onBack, onChanged, onNotice }: { path: string; ask: Ask; commit: string; view: WorkView; onBack: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }) {
   const changes = view.changes
   const [ticks, setTicks] = useState<Record<string, boolean>>(() => nextTicks(changes, null))
   const [info, setInfo] = useState<CommitDetail | null>(null)
@@ -49,6 +51,7 @@ export function DetailPanel({ path, ask, commit, view, onBack, onChanged }: { pa
       {commit === '' ? (
         <div className="row">
           <h2 className="grow">{tn('ws.changes.title', changes.length)}</h2>
+          {changes.length > 0 && <DiscardAll view={view} path={path} ask={ask} onChanged={() => { setFile(''); setDiff(null); onChanged() }} onNotice={onNotice} />}
           {changes.length > 0 && !merging && <button type="button" className="btn sm" data-testid="stage-all" onClick={() => setTicks(setAll(changes, !allOn))}>{allOn ? t('commit.unstageAll') : t('commit.stageAll')}</button>}
         </div>
       ) : (

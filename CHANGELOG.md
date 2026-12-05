@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): Undo, Recover and Discard all in the workspace (board: Workspace). Undo names what it takes back and asks first; the engine refuses if anything changed. Recover lists the copies saved before work was replaced or deleted: show, restore, delete, delete old ones. Discard all names every file and keeps a copy
+- test: Undo, Discard and Recover rules (unit); every button and refusal with answers given by the test; real undo of a commit, a discard and a branch deletion, a refused undo of a pushed commit, discard, show and restore of a saved copy
 - feat(ui): Fetch, Pull and Push in the workspace header (board: Workspace; Fetch and the word Publish for a branch with no remote branch are added on purpose). Push never forces; a rejected push offers Pull first. A pull where both sides changed asks Merge or Rebase (restore point first). Fix buttons from the engine: pull, link and pull, stash and try again, sign in again, publish
 - test: button rules and fix plans (unit); every button and fix with answers given by the test; real push, fetch, fast-forward pull, rejected push, merge, rebase, conflict, publish and link on real repositories
 - feat(ui): branches and stash in the workspace: filter, New branch (from the current commit or from a chosen branch, remote branch or tag), switch, rename, delete (unmerged work asks again with "Delete anyway" and a restore point), merge and rebase with an explanation first, stash and restore; blocked with a reason during a merge or rebase (board: Workspace)

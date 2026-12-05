@@ -10,6 +10,8 @@ import { DetailPanel } from './DetailPanel'
 import { HistoryPanel } from './HistoryPanel'
 import { PageHead } from './Page'
 import { SyncButtons, SyncNotice } from './SyncBar'
+import { ToolButtons } from './ToolButtons'
+import { NoticeCard, type NoticeData } from './Notice'
 import { useSync } from '../useSync'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
@@ -20,12 +22,15 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
   const path = pathFromHash(hash)
   const project = state?.projects.find((p) => p.path === path) ?? null
   const { loaded, loading, error, refresh, loadMore } = useWorkspace(project ? project.path : '', ask)
+  const [notice, setNotice] = useState<NoticeData | null>(null)
+  useEffect(() => { setNotice(null) }, [project?.path])
   const current = loaded?.kind === 'view' ? loaded.view : null
   const sync = useSync(project ? project.path : '', current, ask, () => void refresh())
 
   return (
     <section className="page" aria-labelledby="page-title">
       <PageHead item={item}>
+        {project && current && <ToolButtons view={current} path={project.path} ask={ask} onChanged={() => void refresh()} onNotice={setNotice} />}
         {project && current && <SyncButtons view={current} sync={sync} />}
         {project && <button type="button" className="btn" data-testid="ws-refresh" disabled={loading} onClick={() => void refresh()}>{loading ? t('ws.refreshing') : t('ws.refresh')}</button>}
       </PageHead>
@@ -35,6 +40,7 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
         <>
           <Header project={project} state={state} view={loaded?.kind === 'view' ? loaded.view : null} />
           <SyncNotice view={current} sync={sync} />
+          <NoticeCard notice={notice} onClose={() => setNotice(null)} />
           {error && <p className="bad" role="alert" data-testid="ws-error">{t('ws.error', { reason: error })}</p>}
           {loaded?.kind === 'problem' && (
             <div className="card" role="alert" data-testid="ws-problem">
@@ -43,7 +49,7 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
               {loaded.problem.details && <pre className="mono small wrap">{loaded.problem.details}</pre>}
             </div>
           )}
-          {loaded?.kind === 'view' && <Panels view={loaded.view} path={project.path} ask={ask} loading={loading} onMore={loadMore} onChanged={() => void refresh()} />}
+          {loaded?.kind === 'view' && <Panels view={loaded.view} path={project.path} ask={ask} loading={loading} onMore={loadMore} onChanged={() => void refresh()} onNotice={setNotice} />}
           {!loaded && !error && <div className="card" role="status" data-testid="ws-loading"><p className="muted">{t('ws.loading')}</p></div>}
         </>
       )}
@@ -91,7 +97,7 @@ function Header({ project, state, view }: { project: Project; state: AppState; v
   )
 }
 
-function Panels({ view, path, ask, loading, onMore, onChanged }: { view: WorkView; path: string; ask: Ask; loading: boolean; onMore: () => void; onChanged: () => void }) {
+function Panels({ view, path, ask, loading, onMore, onChanged, onNotice }: { view: WorkView; path: string; ask: Ask; loading: boolean; onMore: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }) {
   const [selected, setSelected] = useState('')
   // a commit that is no longer in the list (after a refresh) is forgotten
   const stillThere = selected !== '' && view.commits.some((c) => c.hash === selected)
@@ -100,7 +106,7 @@ function Panels({ view, path, ask, loading, onMore, onChanged }: { view: WorkVie
     <div className="ws-grid" data-testid="ws-panels">
       <BranchPanel view={view} path={path} ask={ask} onChanged={onChanged} />
       <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMore={onMore} loading={loading} head={view.head} />
-      <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} view={view} onBack={() => setSelected('')} onChanged={onChanged} />
+      <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} view={view} onBack={() => setSelected('')} onChanged={onChanged} onNotice={onNotice} />
     </div>
   )
 }
