@@ -12,6 +12,7 @@ export function useWorkspace(path: string, ask: Ask) {
   const askRef = useRef(ask)
   askRef.current = ask
   const run = useRef(0)
+  const [limit, setLimit] = useState(300)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
   const refresh = useCallback(async () => {
@@ -20,15 +21,18 @@ export function useWorkspace(path: string, ask: Ask) {
     setLoading(true)
     setError('')
     try {
-      const res = parseWorkspace(await askRef.current('git-view', { path, git: { limit: 300 } }))
+      const res = parseWorkspace(await askRef.current('git-view', { path, git: { limit } }))
       if (alive.current && mine === run.current) setLoaded(res)
     } catch (e) {
       if (alive.current && mine === run.current) setError(e instanceof Error ? e.message : String(e))
     } finally {
       if (alive.current && mine === run.current) setLoading(false)
     }
-  }, [path])
+  }, [path, limit])
 
-  useEffect(() => { setLoaded(null); void refresh() }, [refresh])
-  return { loaded, loading, error, refresh }
+  // a new project starts from the first page again; a bigger limit keeps what is shown while it loads
+  useEffect(() => { setLimit(300); setLoaded(null) }, [path])
+  useEffect(() => { void refresh() }, [refresh])
+  const loadMore = useCallback(() => setLimit((n) => Math.min(n + 500, 5000)), [])
+  return { loaded, loading, error, refresh, loadMore, limit }
 }

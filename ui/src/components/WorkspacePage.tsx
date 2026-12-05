@@ -1,29 +1,22 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { NavItem } from '../nav'
 import type { AppState, Project } from '../api/state'
 import { accountLabelOf } from '../projects'
-import { t, tn, type TextKey } from '../i18n'
-import { CHANGE_TONE, ago, pathFromHash, refChips, shortHash, workspaceHash, type Commit, type WorkView } from '../workspace'
+import { t } from '../i18n'
+import { pathFromHash, workspaceHash, type WorkView } from '../workspace'
 import { useWorkspace } from '../useWorkspace'
+import { DetailPanel } from './DetailPanel'
+import { HistoryPanel } from './HistoryPanel'
 import { PageHead } from './Page'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
 type Props = { item: NavItem; connected: boolean; state: AppState | null; ask: Ask; hash: string }
 
-const CODE_TEXT: Record<string, TextKey> = { M: 'ws.code.M', A: 'ws.code.A', D: 'ws.code.D', R: 'ws.code.R', U: 'ws.code.U', '?': 'ws.code.?' }
-
-const when = (iso: string, now: number): string => {
-  const a = ago(iso, now)
-  if (a.key === 'now') return t('ws.ago.now')
-  if (a.key === 'date') return iso.slice(0, 10)
-  return tn(`ws.ago.${a.key}`, a.n)
-}
-
 /** The Git workspace. Patch 0027 reads and shows a project's branches, history and changes; actions arrive patch by patch. */
 export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
   const path = pathFromHash(hash)
   const project = state?.projects.find((p) => p.path === path) ?? null
-  const { loaded, loading, error, refresh } = useWorkspace(project ? project.path : '', ask)
+  const { loaded, loading, error, refresh, loadMore } = useWorkspace(project ? project.path : '', ask)
 
   return (
     <section className="page" aria-labelledby="page-title">
@@ -43,7 +36,7 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
               {loaded.problem.details && <pre className="mono small wrap">{loaded.problem.details}</pre>}
             </div>
           )}
-          {loaded?.kind === 'view' && <Panels view={loaded.view} />}
+          {loaded?.kind === 'view' && <Panels view={loaded.view} path={project.path} ask={ask} loading={loading} onMore={loadMore} />}
           {!loaded && !error && <div className="card" role="status" data-testid="ws-loading"><p className="muted">{t('ws.loading')}</p></div>}
         </>
       )}
@@ -91,11 +84,14 @@ function Header({ project, state, view }: { project: Project; state: AppState; v
   )
 }
 
-function Panels({ view }: { view: WorkView }) {
-  const now = Date.now()
+function Panels({ view, path, ask, loading, onMore }: { view: WorkView; path: string; ask: Ask; loading: boolean; onMore: () => void }) {
+  const [selected, setSelected] = useState('')
   const local = view.refs.filter((r) => r.kind === 'local')
   const remote = view.refs.filter((r) => r.kind === 'remote' && !r.name.endsWith('/HEAD'))
   const tags = view.refs.filter((r) => r.kind === 'tag')
+  // a commit that is no longer in the list (after a refresh) is forgotten
+  const stillThere = selected !== '' && view.commits.some((c) => c.hash === selected)
+  useEffect(() => { if (selected !== '' && !stillThere) setSelected('') }, [selected, stillThere])
   return (
     <div className="ws-grid" data-testid="ws-panels">
       <aside className="card ws-side" aria-label={t('ws.branches')}>
@@ -110,43 +106,8 @@ function Panels({ view }: { view: WorkView }) {
         {view.stashes.length > 0 && <div className="lbl">{t('ws.branches.stashes', { n: view.stashes.length })}</div>}
         <ul className="ws-list" data-testid="ws-stashes">{view.stashes.map((s) => <li key={s.hash || s.ref}><span className="mono small">{`${s.ref}: ${s.message}`}</span></li>)}</ul>
       </aside>
-
-      <div className="card ws-history" aria-label={t('ws.history')}>
-        <div className="ws-cols lbl"><div>{t('ws.col.message')}</div><div>{t('ws.col.author')}</div><div>{t('ws.col.date')}</div><div>{t('ws.col.sha')}</div></div>
-        {view.commits.length === 0 && <p className="muted" data-testid="ws-nocommits">{t('ws.noCommits')}</p>}
-        <ul className="ws-commits" data-testid="ws-commits">
-          {view.commits.map((c) => <CommitRow key={c.hash} c={c} now={now} />)}
-        </ul>
-        {view.more && <p className="muted small" data-testid="ws-more">{t('ws.more')}</p>}
-      </div>
-
-      <div className="card ws-changes" aria-label={t('ws.changes')}>
-        <h2>{tn('ws.changes.title', view.changes.length)}</h2>
-        {view.changes.length === 0 && <p className="muted" data-testid="ws-clean">{t('ws.clean')}</p>}
-        <ul className="ws-list" data-testid="ws-changes">
-          {view.changes.map((c) => (
-            <li key={c.path} data-testid="ws-change" data-code={c.code}>
-              <span className={`mono code ${CHANGE_TONE[c.code] ?? 'muted'}`} title={t(CODE_TEXT[c.code] ?? 'ws.code.M')}>{c.code}</span>
-              <span className="mono small" title={c.orig ? t('ws.renamed', { from: c.orig }) : c.path}>{c.path}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMore={onMore} loading={loading} head={view.head} />
+      <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} changes={view.changes} onBack={() => setSelected('')} />
     </div>
-  )
-}
-
-function CommitRow({ c, now }: { c: Commit; now: number }) {
-  const chips = refChips(c.refs)
-  return (
-    <li className="ws-commit" data-testid="ws-commit" data-hash={c.hash}>
-      <div className="row">
-        <span className="ws-subject" title={c.subject}>{c.subject}</span>
-        {chips.map((x) => <span key={`${x.kind}:${x.label}`} className={`chip mono ref-${x.kind}`} data-testid="ws-chip">{x.label}</span>)}
-      </div>
-      <div className="muted small" title={c.email}>{c.author}</div>
-      <div className="muted small" title={c.date}>{when(c.date, now)}</div>
-      <div className="mono small muted">{shortHash(c.hash)}</div>
-    </li>
   )
 }

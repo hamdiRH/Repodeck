@@ -1,3 +1,5 @@
+import type { TextKey } from './i18n'
+
 /** What the Git workspace screen reads from the engine (`git-view`), made safe to draw. */
 
 export type Ref = { full: string; name: string; kind: 'local' | 'remote' | 'tag'; current: boolean; track: string; hash: string }
@@ -92,3 +94,15 @@ export function pathFromHash(hash: string): string {
   const p = new URLSearchParams(q).get('p')
   return p ?? ''
 }
+
+export type CommitFile = { path: string; orig: string; code: string }
+export type CommitDetail = { hash: string; author: string; date: string; message: string; files: CommitFile[] }
+export function parseCommitInfo(raw: unknown): CommitDetail | null {
+  const r = (raw && typeof raw === 'object' ? (raw as Record<string, unknown>).info : null) as Record<string, unknown> | null
+  if (!r || typeof r !== 'object' || typeof r.hash !== 'string') return null
+  return { hash: r.hash, author: str(r.author), date: str(r.date), message: str(r.message), files: list(r.files).map((x) => ({ path: str(x.path), orig: str(x.orig), code: str(x.code) })).filter((x) => x.path !== '') }
+}
+export const parseDiffText = (raw: unknown): string => (raw && typeof raw === 'object' && typeof (raw as Record<string, unknown>).diff === 'string' ? ((raw as Record<string, unknown>).diff as string) : '')
+
+const CODE_KEYS: Record<string, TextKey> = { M: 'ws.code.M', A: 'ws.code.A', D: 'ws.code.D', R: 'ws.code.R', U: 'ws.code.U', '?': 'ws.code.?', C: 'ws.code.A' }
+export const codeText = (code: string): TextKey => CODE_KEYS[code] ?? 'ws.code.M'
