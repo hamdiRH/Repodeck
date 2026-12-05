@@ -42,7 +42,7 @@ export type CommitAnswer =
   | { kind: 'problem'; problem: Problem }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
-const problemOf = (v: unknown): Problem | null => {
+export const problemOf = (v: unknown): Problem | null => {
   if (!v || typeof v !== 'object') return null
   const p = v as Record<string, unknown>
   return { title: str(p.title), help: str(p.help), details: str(p.details), fixes: Array.isArray(p.fixes) ? p.fixes.filter((f): f is Record<string, unknown> => !!f && typeof f === 'object').map((f) => ({ id: str(f.id), label: str(f.label) })) : [] }
