@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): branches and stash in the workspace: filter, New branch (from the current commit or from a chosen branch, remote branch or tag), switch, rename, delete (unmerged work asks again with "Delete anyway" and a restore point), merge and rebase with an explanation first, stash and restore; blocked with a reason during a merge or rebase (board: Workspace)
+- test: branch name rules and choices (unit); every action with answers given by the test; real branches, merge, rename, delete, restore point, remote-only branch, tag and stash on a real repository
 - feat(ui): staging and commit in the workspace: tick files (Stage all), title, description, amend (never after a push), Commit and Commit & Push, a warning for secrets and big files, conflicts and unfinished operations block the commit (board: Workspace)
 - test: tick and blocker rules (unit); commit form, secret warning, amend and merge in e2e; real commits, push to a remote and amend on a real repository
 - feat(ui): commit graph with lanes, branch and tag labels, selection (mouse and arrow keys), commit message and files, colored diff of a commit or a modified file, Load more, smooth scrolling for very long histories (board: Workspace; the commit detail has no board yet, see D-33)

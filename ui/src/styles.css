@@ -174,3 +174,6 @@ button { font: inherit; color: inherit; }
 textarea.ws-input { height: 78px; padding: 8px 12px; resize: none; }
 .ws-input:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
 .ws-list li input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--primary); flex: none; }
+.pill.small { height: 18px; padding: 0 7px; font-size: 11px; }
+.ws-actions { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-2); background: var(--surface-2); }
+.ws-side > .btn, .ws-side > .btn-primary { align-self: stretch; margin: 4px 0; }

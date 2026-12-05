@@ -5,6 +5,7 @@ import { accountLabelOf } from '../projects'
 import { t } from '../i18n'
 import { pathFromHash, workspaceHash, type WorkView } from '../workspace'
 import { useWorkspace } from '../useWorkspace'
+import { BranchPanel } from './BranchPanel'
 import { DetailPanel } from './DetailPanel'
 import { HistoryPanel } from './HistoryPanel'
 import { PageHead } from './Page'
@@ -86,26 +87,12 @@ function Header({ project, state, view }: { project: Project; state: AppState; v
 
 function Panels({ view, path, ask, loading, onMore, onChanged }: { view: WorkView; path: string; ask: Ask; loading: boolean; onMore: () => void; onChanged: () => void }) {
   const [selected, setSelected] = useState('')
-  const local = view.refs.filter((r) => r.kind === 'local')
-  const remote = view.refs.filter((r) => r.kind === 'remote' && !r.name.endsWith('/HEAD'))
-  const tags = view.refs.filter((r) => r.kind === 'tag')
   // a commit that is no longer in the list (after a refresh) is forgotten
   const stillThere = selected !== '' && view.commits.some((c) => c.hash === selected)
   useEffect(() => { if (selected !== '' && !stillThere) setSelected('') }, [selected, stillThere])
   return (
     <div className="ws-grid" data-testid="ws-panels">
-      <aside className="card ws-side" aria-label={t('ws.branches')}>
-        <div className="lbl">{t('ws.branches.local', { n: local.length })}</div>
-        <ul className="ws-list" data-testid="ws-local">
-          {local.map((r) => <li key={r.full} className={r.current ? 'on' : ''} data-testid="ws-ref" data-current={r.current}><span className="mono grow">{r.name}</span>{r.track && <span className="muted small">{r.track}</span>}</li>)}
-        </ul>
-        {remote.length > 0 && <div className="lbl">{t('ws.branches.remote', { n: remote.length })}</div>}
-        <ul className="ws-list" data-testid="ws-remote">{remote.map((r) => <li key={r.full}><span className="mono">{r.name}</span></li>)}</ul>
-        {tags.length > 0 && <div className="lbl">{t('ws.branches.tags', { n: tags.length })}</div>}
-        <ul className="ws-list" data-testid="ws-tags">{tags.map((r) => <li key={r.full}><span className="mono">{r.name}</span></li>)}</ul>
-        {view.stashes.length > 0 && <div className="lbl">{t('ws.branches.stashes', { n: view.stashes.length })}</div>}
-        <ul className="ws-list" data-testid="ws-stashes">{view.stashes.map((s) => <li key={s.hash || s.ref}><span className="mono small">{`${s.ref}: ${s.message}`}</span></li>)}</ul>
-      </aside>
+      <BranchPanel view={view} path={path} ask={ask} onChanged={onChanged} />
       <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMore={onMore} loading={loading} head={view.head} />
       <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} view={view} onBack={() => setSelected('')} onChanged={onChanged} />
     </div>
