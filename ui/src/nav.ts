@@ -16,6 +16,6 @@ export const NAV: NavItem[] = [
 ]
 
 export function pageFromHash(hash: string): PageId {
-  const id = hash.replace(/^#\/?/, '')
+  const id = hash.replace(/^#\/?/, '').split('?')[0]!
   return NAV.some((n) => n.id === id) ? (id as PageId) : 'dashboard'
 }

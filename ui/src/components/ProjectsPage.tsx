@@ -5,6 +5,7 @@ import { t, tn } from '../i18n'
 import { NO_FILTERS, STATUS_FILTERS, accountLabelOf, statusOf, tagCounts, visibleProjects, type Filters, type GitInfo, type StatusFilter } from '../projects'
 import type { ScanResult } from '../scan'
 import { useGitStatus } from '../useGitStatus'
+import { workspaceHash } from '../workspace'
 import { betterAccount, accountName } from '../clone'
 import { CloneDialog } from './CloneDialog'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -180,6 +181,7 @@ function ProjectRow({ p, state, git, loading, onFavorite, onEdit, onAccount }: {
             <button type="button" className="btn" data-testid="project-use-better" aria-label={t('projects.account.use.aria', { label: accountName(better), name: p.name })} onClick={() => onAccount(better.id)}>{t('projects.account.use', { label: accountName(better) })}</button>
           </div>
         )}
+        {!p.missing && <a className="btn" data-testid="project-workspace" href={workspaceHash(p.path)} aria-label={t('projects.workspace.aria', { name: p.name })}>{t('projects.workspace')}</a>}
         <button type="button" className="btn" data-testid="project-edit" aria-label={t('projects.edit.aria', { name: p.name })} onClick={onEdit}>{t('projects.edit')}</button>
       </div>
     </li>
