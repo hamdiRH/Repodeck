@@ -9,6 +9,8 @@ import { BranchPanel } from './BranchPanel'
 import { DetailPanel } from './DetailPanel'
 import { HistoryPanel } from './HistoryPanel'
 import { PageHead } from './Page'
+import { SyncButtons, SyncNotice } from './SyncBar'
+import { useSync } from '../useSync'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
 type Props = { item: NavItem; connected: boolean; state: AppState | null; ask: Ask; hash: string }
@@ -18,10 +20,13 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
   const path = pathFromHash(hash)
   const project = state?.projects.find((p) => p.path === path) ?? null
   const { loaded, loading, error, refresh, loadMore } = useWorkspace(project ? project.path : '', ask)
+  const current = loaded?.kind === 'view' ? loaded.view : null
+  const sync = useSync(project ? project.path : '', current, ask, () => void refresh())
 
   return (
     <section className="page" aria-labelledby="page-title">
       <PageHead item={item}>
+        {project && current && <SyncButtons view={current} sync={sync} />}
         {project && <button type="button" className="btn" data-testid="ws-refresh" disabled={loading} onClick={() => void refresh()}>{loading ? t('ws.refreshing') : t('ws.refresh')}</button>}
       </PageHead>
       {!connected && <div className="card" data-testid="ws-offline"><p className="muted">{t('ws.offline')}</p></div>}
@@ -29,6 +34,7 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
       {state && project && (
         <>
           <Header project={project} state={state} view={loaded?.kind === 'view' ? loaded.view : null} />
+          <SyncNotice view={current} sync={sync} />
           {error && <p className="bad" role="alert" data-testid="ws-error">{t('ws.error', { reason: error })}</p>}
           {loaded?.kind === 'problem' && (
             <div className="card" role="alert" data-testid="ws-problem">

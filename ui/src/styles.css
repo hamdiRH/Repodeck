@@ -177,3 +177,5 @@ textarea.ws-input { height: 78px; padding: 8px 12px; resize: none; }
 .pill.small { height: 18px; padding: 0 7px; font-size: 11px; }
 .ws-actions { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-2); background: var(--surface-2); }
 .ws-side > .btn, .ws-side > .btn-primary { align-self: stretch; margin: 4px 0; }
+.ws-sync { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.ws-sync p { margin: 0; }
