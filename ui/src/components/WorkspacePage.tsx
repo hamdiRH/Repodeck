@@ -11,6 +11,8 @@ import { HistoryPanel } from './HistoryPanel'
 import { PageHead } from './Page'
 import { SyncButtons, SyncNotice } from './SyncBar'
 import { ToolButtons } from './ToolButtons'
+import { ConflictsScreen } from './ConflictsScreen'
+import { isConflictOp } from '../conflicts'
 import { NoticeCard, type NoticeData } from './Notice'
 import { useSync } from '../useSync'
 
@@ -22,8 +24,10 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
   const path = pathFromHash(hash)
   const project = state?.projects.find((p) => p.path === path) ?? null
   const { loaded, loading, error, refresh, loadMore } = useWorkspace(project ? project.path : '', ask)
+  const [showAnyway, setShowAnyway] = useState(false)
   const [notice, setNotice] = useState<NoticeData | null>(null)
-  useEffect(() => { setNotice(null) }, [project?.path])
+  useEffect(() => { setNotice(null); setShowAnyway(false) }, [project?.path])
+  useEffect(() => { if (loaded?.kind === 'view' && loaded.view.operation === '') setShowAnyway(false) }, [loaded])
   const current = loaded?.kind === 'view' ? loaded.view : null
   const sync = useSync(project ? project.path : '', current, ask, () => void refresh())
 
@@ -49,7 +53,8 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
               {loaded.problem.details && <pre className="mono small wrap">{loaded.problem.details}</pre>}
             </div>
           )}
-          {loaded?.kind === 'view' && <Panels view={loaded.view} path={project.path} ask={ask} loading={loading} onMore={loadMore} onChanged={() => void refresh()} onNotice={setNotice} />}
+          {loaded?.kind === 'view' && isConflictOp(loaded.view.operation) && !showAnyway && <ConflictsScreen view={loaded.view} path={project.path} ask={ask} onChanged={() => void refresh()} onNotice={setNotice} onShowWorkspace={() => setShowAnyway(true)} />}
+          {loaded?.kind === 'view' && (!isConflictOp(loaded.view.operation) || showAnyway) && <Panels view={loaded.view} path={project.path} ask={ask} loading={loading} onMore={loadMore} onChanged={() => void refresh()} onNotice={setNotice} />}
           {!loaded && !error && <div className="card" role="status" data-testid="ws-loading"><p className="muted">{t('ws.loading')}</p></div>}
         </>
       )}

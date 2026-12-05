@@ -458,3 +458,61 @@ func TestIgnore(t *testing.T) {
 		t.Fatal("undo ignore")
 	}
 }
+
+func TestConflictScreenReadAndSolveByText(t *testing.T) {
+	for _, op := range []string{"merge", "rebase"} {
+		home := gitEnv(t)
+		r := newRepo(t, filepath.Join(home, "r"), "a", "b", "bin")
+		os.WriteFile(filepath.Join(r, "bin"), []byte{0, 1, 2}, 0o644)
+		mustGit(t, "-C", r, "add", "bin")
+		mustGit(t, "-C", r, "commit", "-qm", "bin")
+		mustGit(t, "-C", r, "checkout", "-qb", "other")
+		commitFile(t, r, "a", "line1\nother\nline3\r\n", "oa")
+		commitFile(t, r, "b", "other b\n", "ob")
+		os.WriteFile(filepath.Join(r, "bin"), []byte{0, 9, 9}, 0o644)
+		mustGit(t, "-C", r, "commit", "-qam", "obin")
+		mustGit(t, "-C", r, "checkout", "-q", "main")
+		write(t, r, "a", "line1\nmine\nline3\r\n")
+		os.Remove(filepath.Join(r, "b"))
+		os.WriteFile(filepath.Join(r, "bin"), []byte{0, 7, 7}, 0o644)
+		mustGit(t, "-C", r, "add", "-A")
+		mustGit(t, "-C", r, "commit", "-qm", "mine")
+		act(t, r, "git-branch", gitRequest{Op: op, Ref: "refs/heads/other"})
+		if operation(r) != op {
+			t.Fatal("no operation", operation(r))
+		}
+		// text file: the markers come back as they are on disk, with both sides present
+		c := ask(t, r, gitRequest{Op: "conflict", File: "a"})["conflict"].(ConflictFile)
+		if !strings.Contains(c.Text, "<<<<<<<") || !strings.Contains(c.Text, "mine") || !strings.Contains(c.Text, "other") || !c.Ours || !c.Theirs || c.Binary {
+			t.Fatalf("%s %+v", op, c)
+		}
+		// a side that deleted the file: no markers, only one side left
+		d := ask(t, r, gitRequest{Op: "conflict", File: "b"})["conflict"].(ConflictFile)
+		if d.Ours == d.Theirs || strings.Contains(d.Text, "<<<<<<<") {
+			t.Fatalf("%s deleted %+v", op, d)
+		}
+		// binary files are not shown as text
+		if b := ask(t, r, gitRequest{Op: "conflict", File: "bin"})["conflict"].(ConflictFile); !b.Binary || b.Text != "" {
+			t.Fatalf("%s binary %+v", op, b)
+		}
+		// something that is not in conflict, or outside the folder, is refused
+		if p := problem(act(t, r, "git-query", gitRequest{Op: "conflict", File: "nothing"})); p.Title == "" {
+			t.Fatal("not in conflict was accepted")
+		}
+		// markers left in the result are refused unless the user confirms
+		if p := problem(do(t, r, gitRequest{Op: "resolve", File: "a", Mode: "text", Body: c.Text})); p.Title == "" {
+			t.Fatal("markers accepted")
+		}
+		if hasConflicts(r) == false {
+			t.Fatal("the file was solved by a refused call")
+		}
+		// the user's own result, with Windows line endings kept, is written exactly and saved first
+		msg := ok(t, do(t, r, gitRequest{Op: "resolve", File: "a", Mode: "text", Body: "line1\r\nmine\r\nother\r\nline3\r\n"}))
+		if content(t, r, "a") != "line1\r\nmine\r\nother\r\nline3\r\n" || !strings.Contains(msg, backupPrefix) {
+			t.Fatalf("%s %q %s", op, content(t, r, "a"), msg)
+		}
+		if strings.Contains(mustGit(t, "-C", r, "ls-files", "-u", "--", "a"), "a") {
+			t.Fatal("still unmerged")
+		}
+	}
+}

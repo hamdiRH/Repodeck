@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const backupPrefix = "refs/ghm-backup/"
@@ -632,9 +633,104 @@ func search(repo, by, text string) ([]Found, error) {
 
 var markerRe = regexp.MustCompile(`(?m)^(<{7}|>{7})( |\r?$)`)
 
+// maxConflictText is the largest file the conflict screen reads or writes as text.
+const maxConflictText = 2 << 20
+
+// ConflictFile is a conflicted file as the screen needs it: its text with the markers,
+// and which sides still have the file (a side that deleted it leaves no markers).
+type ConflictFile struct {
+	Text   string `json:"text"`
+	Binary bool   `json:"binary"`
+	Large  bool   `json:"large"`
+	Ours   bool   `json:"ours"`
+	Theirs bool   `json:"theirs"`
+}
+
+func readConflict(repo, path string) (ConflictFile, error) {
+	var c ConflictFile
+	list, err := changes(repo)
+	if err != nil {
+		return c, err
+	}
+	if !slices.ContainsFunc(list, func(x Change) bool { return x.Path == path && x.Code == "U" }) {
+		return c, errors.New("that file is no longer in conflict, refresh")
+	}
+	full, err := safePath(repo, path)
+	if err != nil {
+		return c, err
+	}
+	stages, err := read(repo, "ls-files", "-u", "-z", "--", path)
+	if err != nil {
+		return c, err
+	}
+	for _, rec := range strings.Split(stages, "\x00") {
+		meta, name, ok := strings.Cut(rec, "\t")
+		if f := strings.Fields(meta); ok && name == path && len(f) == 3 {
+			c.Ours = c.Ours || f[2] == "2"
+			c.Theirs = c.Theirs || f[2] == "3"
+		}
+	}
+	info, err := os.Lstat(full)
+	if err != nil || !info.Mode().IsRegular() {
+		return c, nil // the file is gone or is not a plain file: only whole-file choices make sense
+	}
+	if info.Size() > maxConflictText {
+		c.Large = true
+		return c, nil
+	}
+	b, err := os.ReadFile(full)
+	if err != nil {
+		return c, err
+	}
+	if bytes.IndexByte(b, 0) >= 0 || !utf8.Valid(b) {
+		c.Binary = true
+		return c, nil
+	}
+	c.Text = string(b)
+	return c, nil
+}
+
+// resolveText writes the result the user made on the screen, after saving what the file held.
+func resolveText(repo, path, full, body string, confirmed, existed bool) (string, error) {
+	if len(body) > maxConflictText {
+		return "", errors.New("the file is too big to solve here, use a terminal")
+	}
+	if !confirmed && markerRe.MatchString(body) {
+		return "", errors.New("the result still has conflict markers")
+	}
+	backup := ""
+	mode := os.FileMode(0o644)
+	if existed {
+		if info, err := os.Lstat(full); err == nil {
+			if !info.Mode().IsRegular() {
+				return "", errors.New(path + " cannot be handled here, use a terminal")
+			}
+			mode = info.Mode().Perm()
+		}
+		sha, err := gitIn(repo, time.Minute, "", "hash-object", "-w", "--no-filters", "--", path)
+		if err != nil {
+			return "", err
+		}
+		if backup, err = keep(repo, []snap{{Path: path, Only: true, Work: fileState{"100644", strings.TrimSpace(sha)}}}); err != nil {
+			return "", err
+		}
+	}
+	if err := os.WriteFile(full, []byte(body), mode); err != nil {
+		return "", err
+	}
+	if _, err := gitIn(repo, time.Minute, "", "add", "-A", "--", path); err != nil {
+		return "", err
+	}
+	msg := "Solved " + path
+	if backup != "" {
+		msg += ". A copy is saved in " + backup
+	}
+	return msg, nil
+}
+
 // resolve settles one conflicted file. "mine" is the user's own work: during a
 // rebase Git calls that side "theirs".
-func resolve(repo, path, how string, confirmed bool) (string, error) {
+func resolve(repo, path, how string, confirmed bool, body string) (string, error) {
 	list, err := changes(repo)
 	if err != nil {
 		return "", err
@@ -653,6 +749,9 @@ func resolve(repo, path, how string, confirmed bool) (string, error) {
 		}
 		_, err = gitIn(repo, time.Minute, "", "add", "-A", "--", path)
 		return "Marked as solved", err
+	}
+	if how == "text" {
+		return resolveText(repo, path, full, body, confirmed, readErr == nil)
 	}
 	if how != "mine" && how != "other" {
 		return "", errors.New("unknown action")
@@ -817,6 +916,10 @@ func query(repo string, q gitRequest) (map[string]any, error) {
 		var list []Found
 		list, err = search(repo, q.Mode, q.Name)
 		res = map[string]any{"found": list}
+	case "conflict":
+		var c ConflictFile
+		c, err = readConflict(repo, q.File)
+		res = map[string]any{"conflict": c}
 	case "report":
 		res = map[string]any{"report": report(repo, q.Body)}
 	default:
@@ -877,7 +980,7 @@ func change(repo string, q gitRequest) (string, error) {
 		return deleteMerged(repo, q.Files)
 	case "resolve":
 		forgetUndo(repo)
-		return resolve(repo, q.File, q.Mode, q.Confirmed)
+		return resolve(repo, q.File, q.Mode, q.Confirmed, q.Body)
 	case "ignore":
 		return ignoreFile(repo, q.File)
 	}

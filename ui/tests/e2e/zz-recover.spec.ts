@@ -49,6 +49,9 @@ async function open(page: Page, v = view()) {
   }
   await page.goto(`/?engine=${MOCK}&token=${TOKEN}#/workspace?p=${encodeURIComponent('C:\\code\\api')}`)
   await expect(page.getByTestId('undo-btn')).toBeVisible()
+  const hide = page.getByTestId('conflicts-hide') // a merge or rebase shows the Conflicts screen first; these tests look at the panels
+  await expect(page.getByTestId('ws-panels').or(hide)).toBeVisible()
+  if (await hide.isVisible()) await hide.click()
   return sent
 }
 
@@ -302,6 +305,7 @@ test.describe('real engine', () => {
     await expect(page.getByTestId('undo-btn')).toHaveAttribute('title', /discard/i)
     await page.getByTestId('undo-btn').click()
     await page.getByTestId('undo-go').click()
+    await expect(page.getByTestId('undo-dialog')).toHaveCount(0) // the old notice must not be mistaken for the new one
     await expect(page.getByTestId('notice')).toHaveAttribute('data-tone', 'good')
     expect(readFileSync(join(dir, 'n.txt'), 'utf8')).toBe('brand new\n')
     // a new discard leaves a new copy, which can be deleted from Recover
@@ -328,6 +332,7 @@ test.describe('real engine', () => {
     expect(git(dir, 'branch', '--list', 'gone')).toBe('')
     await page.getByTestId('undo-btn').click()
     await page.getByTestId('undo-go').click()
+    await expect(page.getByTestId('undo-dialog')).toHaveCount(0)
     await expect(page.getByTestId('notice')).toHaveAttribute('data-tone', 'good')
     expect(git(dir, 'branch', '--list', 'gone')).toContain('gone')
   })

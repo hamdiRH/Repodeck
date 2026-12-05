@@ -30,6 +30,10 @@ async function open(page: Page, view = baseView()) {
   const sent: Record<string, any>[] = []
   await page.route('**/api/git-commit', async (r) => { const b = r.request().postDataJSON(); sent.push(b); await r.fulfill({ json: b.git.confirmed ? { message: 'Committed', committed: true } : nextAnswer.value }) })
   await page.goto(`/?engine=${MOCK}&token=${TOKEN}#/workspace?p=${encodeURIComponent('C:\\code\\api')}`)
+  // while a merge or rebase waits, the Conflicts screen is shown first; these tests look at the panels
+  const hide = page.getByTestId('conflicts-hide')
+  await expect(page.getByTestId('commit-box').or(hide)).toBeVisible()
+  if (await hide.isVisible()) await hide.click()
   await expect(page.getByTestId('commit-box')).toBeVisible()
   return sent
 }
