@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): commit graph with lanes, branch and tag labels, selection (mouse and arrow keys), commit message and files, colored diff of a commit or a modified file, Load more, smooth scrolling for very long histories (board: Workspace; the commit detail has no board yet, see D-33)
+- test: graph drawing, scrolling window and diff colouring (unit); selection, diff, load more, 10 000 commits and a real repository (e2e)
 - feat(ui): Git workspace screen, first part: header (project, path, account, branch, ahead and behind), branches, tags, stashes, history and modifications read from the engine; a Workspace button on every project row (board: Workspace)
 - test: workspace view parsing and address (unit), the screen with answers given by the test and on a real Git repository (e2e)
 - feat(ui): Browse button for folders and files (Scan folders, Clone download folder, SSH key file); typing a path still works

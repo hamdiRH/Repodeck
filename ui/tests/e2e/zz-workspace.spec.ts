@@ -124,6 +124,88 @@ test('every project row opens its workspace (not a missing one)', async ({ page 
   await expect(page.locator('[data-testid="main"]')).toBeVisible()
 })
 
+test('selecting a commit shows its message and files; a file shows its colored diff; Back returns to the modifications', async ({ page }) => {
+  await openMock(page)
+  const infos: Record<string, unknown>[] = []
+  await page.route('**/api/git-info', async (r) => {
+    infos.push(r.request().postDataJSON())
+    await r.fulfill({ json: { info: { hash: 'a'.repeat(40), author: 'bob <b@x.dev>', date: '2026-12-01T10:00:00+01:00', message: "Merge branch 'c1'\n\nBody line", files: [{ path: 'src/server.go', code: 'M' }, { path: 'docs/new.md', code: 'A' }] } } })
+  })
+  const diffs: Record<string, unknown>[] = []
+  await page.route('**/api/git-diff', async (r) => {
+    diffs.push(r.request().postDataJSON())
+    await r.fulfill({ json: { diff: 'diff --git a/src/server.go b/src/server.go\n--- a/src/server.go\n+++ b/src/server.go\n@@ -1,2 +1,2 @@\n-port := 8080\n+port := 9090\n same\n' } })
+  })
+  await expect(page.getByTestId('ws-changes-panel')).toBeVisible()
+  await page.getByTestId('ws-commit').first().getByRole('button').click()
+  await expect(page.getByTestId('ws-commit-panel')).toBeVisible()
+  expect(infos[0]).toMatchObject({ path: 'C:\\code\\api', git: { hash: 'a'.repeat(40) } })
+  await expect(page.getByTestId('ws-message')).toContainText('Body line')
+  await expect(page.getByTestId('ws-change')).toHaveCount(2)
+  await page.getByTestId('ws-change').first().getByRole('button').click()
+  await expect(page.getByTestId('ws-diff')).toContainText('port := 9090')
+  expect(diffs[0]).toMatchObject({ git: { hash: 'a'.repeat(40), file: 'src/server.go' } })
+  await expect(page.locator('.dl.add')).toHaveCount(1)
+  await expect(page.locator('.dl.del')).toHaveCount(1)
+  await expect(page.locator('.dl.hunk')).toHaveCount(1)
+  await page.getByTestId('ws-back').click()
+  await expect(page.getByTestId('ws-changes-panel')).toBeVisible()
+  await expect(page.getByTestId('ws-diff')).toHaveCount(0)
+  // a working-folder file asks for its diff without a commit
+  await page.getByTestId('ws-change').first().getByRole('button').click()
+  await expect(page.getByTestId('ws-diff')).toBeVisible()
+  expect(diffs[1]).toMatchObject({ git: { file: 'src/server.go' } })
+  expect((diffs[1] as { git: Record<string, unknown> }).git.hash).toBeUndefined()
+})
+
+test('a failing commit or diff read shows a message', async ({ page }) => {
+  await openMock(page)
+  await page.route('**/api/git-info', (r) => r.fulfill({ status: 400, json: { error: 'unknown commit' } }))
+  await page.getByTestId('ws-commit').first().getByRole('button').click()
+  await expect(page.getByTestId('ws-info-error')).toContainText('unknown commit')
+})
+
+test('arrow keys move the selection through the history', async ({ page }) => {
+  await openMock(page)
+  await page.route('**/api/git-info', (r) => r.fulfill({ json: { info: { hash: 'x'.repeat(40), author: 'a', date: '', message: 'm', files: [] } } }))
+  await page.getByTestId('ws-scroll').focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByTestId('ws-commit').first()).toHaveClass(/on/)
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByTestId('ws-commit').nth(1)).toHaveClass(/on/)
+  await page.keyboard.press('ArrowDown') // stays on the last one
+  await expect(page.getByTestId('ws-commit').nth(1)).toHaveClass(/on/)
+  await page.keyboard.press('ArrowUp')
+  await expect(page.getByTestId('ws-commit').first()).toHaveClass(/on/)
+})
+
+test('Load more asks the engine for a bigger page', async ({ page }) => {
+  const asked = await openMock(page)
+  await page.getByTestId('ws-more').click()
+  await expect.poll(() => asked.length).toBeGreaterThan(1)
+  expect((asked[asked.length - 1] as { git: { limit: number } }).git.limit).toBe(800)
+})
+
+test('ten thousand commits: only the visible rows exist, and scrolling reaches the end', async ({ page }) => {
+  const N = 10000
+  const commits = Array.from({ length: N }, (_, i) => ({
+    hash: i.toString(16).padStart(40, '0'), parents: i + 1 < N ? [(i + 1).toString(16).padStart(40, '0')] : [], author: 'bob', email: 'b@x.dev',
+    date: hoursAgo(i / 10), refs: i === 0 ? ['HEAD -> refs/heads/main'] : [], subject: `Commit number ${i}`, col: i % 3,
+    lines: [[i % 3, i % 3, 0, i % 3], [i % 3, i % 3, 1, i % 3]],
+  }))
+  await openMock(page, { view: { ...VIEW.view, commits, more: false, width: 3 } })
+  expect(await page.getByTestId('ws-commit').count()).toBeLessThan(60)
+  await expect(page.getByTestId('ws-commits')).toContainText('Commit number 0')
+  await page.getByTestId('ws-scroll').evaluate((el) => { el.scrollTop = el.scrollHeight })
+  await expect(page.getByTestId('ws-commits')).toContainText(`Commit number ${N - 1}`)
+  expect(await page.getByTestId('ws-commit').count()).toBeLessThan(60)
+  await page.getByTestId('ws-scroll').evaluate((el) => { el.scrollTop = 44 * 5000 })
+  await expect(page.getByTestId('ws-commits')).toContainText('Commit number 5000')
+  // each row draws lines and a dot
+  await expect(page.getByTestId('ws-commit').first().locator('svg path')).toHaveCount(2)
+  await expect(page.getByTestId('ws-commit').first().locator('svg circle')).toHaveCount(1)
+})
+
 // ---------- Part 2: a real Git repository on the real engine (port 4181) ----------
 const ENGINE = 'http://127.0.0.1:4181'
 const call = async (action: string, body: Record<string, unknown> = {}) => {
@@ -183,5 +265,22 @@ test.describe('real engine', () => {
     writeFileSync(join(dir, 'third.txt'), 'x\n')
     await page.getByTestId('ws-refresh').click()
     await expect(page.getByTestId('ws-change')).toHaveCount(3)
+  })
+
+  test('a real commit shows its files and diff; a branch makes the graph use a second lane', async ({ page }) => {
+    await page.goto(`/?engine=${ENGINE}&token=${TOKEN}#/workspace?p=${encodeURIComponent(dir)}`)
+    const second = page.locator('[data-testid="ws-commit"]', { hasText: 'Second commit on feature' })
+    await expect(second).toBeVisible()
+    await second.getByRole('button').click()
+    await expect(page.getByTestId('ws-commit-panel')).toBeVisible()
+    await expect(page.getByTestId('ws-message')).toHaveText('Second commit on feature')
+    await expect(page.getByTestId('ws-change')).toHaveCount(1)
+    await page.getByTestId('ws-change').getByRole('button').click()
+    await expect(page.getByTestId('ws-diff')).toContainText('+two')
+    await page.getByTestId('ws-back').click()
+    await page.getByTestId('ws-change').filter({ hasText: 'a.txt' }).getByRole('button').click()
+    await expect(page.getByTestId('ws-diff')).toContainText('+one changed')
+    expect(await page.locator('[data-testid="ws-commit"] svg path').count()).toBeGreaterThan(1)
+    await expect(page.locator('[data-testid="ws-commit"] svg circle')).toHaveCount(2)
   })
 })
