@@ -179,3 +179,7 @@ textarea.ws-input { height: 78px; padding: 8px 12px; resize: none; }
 .ws-side > .btn, .ws-side > .btn-primary { align-self: stretch; margin: 4px 0; }
 .ws-sync { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .ws-sync p { margin: 0; }
+.modal.wide { width: 720px; }
+.saved-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+.saved-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.saved-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

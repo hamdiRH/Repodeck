@@ -5,7 +5,7 @@ import { ago, refChips, shortHash, type Commit } from '../workspace'
 
 type Props = { commits: Commit[]; width: number; more: boolean; selected: string; onSelect: (hash: string) => void; onMore: () => void; loading: boolean; head: string }
 
-const when = (iso: string, now: number): string => {
+export const when = (iso: string, now: number): string => {
   const a = ago(iso, now)
   if (a.key === 'now') return t('ws.ago.now')
   if (a.key === 'date') return iso.slice(0, 10)

@@ -20,7 +20,9 @@ export type WorkView = {
   commits: Commit[]
   width: number
   more: boolean
+  undo: Undo | null
 }
+export type Undo = { id: string; kind: string; detail: string }
 export type Loaded = { kind: 'view'; view: WorkView } | { kind: 'problem'; problem: Problem }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
@@ -50,6 +52,7 @@ export function parseWorkspace(raw: unknown): Loaded {
       commits: list(v.commits).map((x) => ({ hash: str(x.hash), parents: strs(x.parents), author: str(x.author), date: str(x.date), email: str(x.email), refs: strs(x.refs), subject: str(x.subject), col: num(x.col), lines: Array.isArray(x.lines) ? x.lines.filter(Array.isArray) as number[][] : [] })).filter((x) => x.hash !== ''),
       width: Math.max(1, num(v.width)),
       more: v.more === true,
+      undo: v.undo && typeof v.undo === 'object' && str((v.undo as Record<string, unknown>).id) !== '' ? { id: str((v.undo as Record<string, unknown>).id), kind: str((v.undo as Record<string, unknown>).kind), detail: str((v.undo as Record<string, unknown>).detail) } : null,
     },
   }
 }
