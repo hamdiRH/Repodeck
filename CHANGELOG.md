@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): Console, Apply patch and Pull request in the workspace header (board: Workspace; the board has no design for the console or the patch window, they are added on purpose). The console shows what Repodeck ran, runs one typed command at a time, can be stopped, remembers earlier commands (Up and Down) and says that Repodeck's safety rules do not apply there. Apply patch checks the file first, lists the files it changes, applies only after the user agrees, and Undo takes it back. Pull request opens the branch on GitHub and is off without a published branch
+- test: command history, output limit, polling, button rules and patch answers (unit); every button with answers given by the test; a real command, a real patch applied and undone, and a patch that no longer fits (e2e)
 - feat(ui): Conflicts screen for a merge, rebase, cherry-pick or revert that stops (board: Conflicts). Files with conflicts, my version and their version side by side, Keep my / their / both for each conflict, Edit by hand, Mark file solved, Continue and Abort (asks first). "My version" is the user's own work also during a rebase. Files without markers (binary, deleted by one side) get whole-file choices
 - feat(engine): read a conflicted file for the screen (git-query conflict) and save a result made by hand (resolve mode text), with a copy saved first and a refusal while markers remain
 - test: marker parsing, choices, line endings, rebase side swap (unit); every button with answers given by the test; real merge and rebase conflicts, Edit by hand, Abort and a deleted file (e2e); engine read and solve by text (Go)
