@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): the side menu opens and closes (arrow button at the top of the menu; closed it shows icons only, with names for screen readers and hover). The choice is remembered. The theme switch is now an icon (sun or moon) with a name instead of the words Light and Dark (board: Workspace v2, patch 0035; S5-10)
+- test: menu state rules (unit); close, reopen, navigate while closed, remember after reload, theme icon with its name, engine status for screen readers (e2e)
 - feat(ui): Console, Apply patch and Pull request in the workspace header (board: Workspace; the board has no design for the console or the patch window, they are added on purpose). The console shows what Repodeck ran, runs one typed command at a time, can be stopped, remembers earlier commands (Up and Down) and says that Repodeck's safety rules do not apply there. Apply patch checks the file first, lists the files it changes, applies only after the user agrees, and Undo takes it back. Pull request opens the branch on GitHub and is off without a published branch
 - test: command history, output limit, polling, button rules and patch answers (unit); every button with answers given by the test; a real command, a real patch applied and undone, and a patch that no longer fits (e2e)
 - feat(ui): Conflicts screen for a merge, rebase, cherry-pick or revert that stops (board: Conflicts). Files with conflicts, my version and their version side by side, Keep my / their / both for each conflict, Edit by hand, Mark file solved, Continue and Abort (asks first). "My version" is the user's own work also during a rebase. Files without markers (binary, deleted by one side) get whole-file choices

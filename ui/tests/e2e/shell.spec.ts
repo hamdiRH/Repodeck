@@ -127,3 +127,42 @@ test('the title bar is a drag region but the buttons are not', async ({ page }) 
   expect(await has('header.titlebar')).toBe(true)
   expect(await has('[data-testid="win-close"]')).toBe(false)
 })
+
+test('the menu closes to icons, keeps working, and the choice is remembered', async ({ page }) => {
+  const side = page.getByTestId('sidebar')
+  await expect(side).toHaveAttribute('data-side', 'open')
+  await expect(page.getByTestId('sidebar-toggle')).toHaveAttribute('aria-label', 'Close the menu')
+  const wide = (await side.boundingBox())!.width
+  await page.getByTestId('sidebar-toggle').click()
+  await expect(side).toHaveAttribute('data-side', 'closed')
+  await expect(page.getByTestId('sidebar-toggle')).toHaveAttribute('aria-label', 'Open the menu')
+  await expect(page.getByTestId('sidebar-toggle')).toHaveAttribute('aria-expanded', 'false')
+  await expect.poll(async () => (await side.boundingBox())!.width).toBeLessThan(wide / 2)
+  // icons still work and keep their names
+  await page.getByRole('button', { name: 'Projects' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Projects')
+  await expect(page.getByRole('button', { name: 'Projects' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('button', { name: 'Projects' })).toHaveAttribute('title', 'Projects')
+  await page.reload()
+  await expect(side).toHaveAttribute('data-side', 'closed')
+  await page.getByTestId('sidebar-toggle').click()
+  await expect(side).toHaveAttribute('data-side', 'open')
+  await expect(page.getByText('Dashboard', { exact: true }).first()).toBeVisible()
+})
+
+test('the theme button is an icon with a name, also when the menu is closed', async ({ page }) => {
+  const btn = page.getByTestId('theme-toggle')
+  await expect(btn).toHaveText('')
+  await expect(btn).toHaveAttribute('title', 'Switch to the light theme')
+  await expect(btn.locator('svg')).toHaveCount(1)
+  await page.getByTestId('sidebar-toggle').click()
+  await btn.click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(btn).toHaveAttribute('title', 'Switch to the dark theme')
+  await expect(btn).toHaveAttribute('aria-checked', 'true')
+})
+
+test('the engine status stays readable for screen readers when the menu is closed', async ({ page }) => {
+  await page.getByTestId('sidebar-toggle').click()
+  await expect(page.getByTestId('engine-status')).toContainText(/engine|connect|check/i)
+})
