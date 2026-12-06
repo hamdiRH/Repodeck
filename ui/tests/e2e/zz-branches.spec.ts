@@ -40,6 +40,10 @@ async function open(page: Page, v = view()) {
     else await r.fulfill({ json: answers.next! })
   })
   await page.goto(`/?engine=${MOCK}&token=${TOKEN}#/workspace?p=${encodeURIComponent('C:\\code\\api')}`)
+  // while a merge or rebase waits, the Conflicts screen is shown first; these tests look at the panels
+  const hide = page.getByTestId('conflicts-hide')
+  await expect(page.getByTestId('ws-local').or(hide)).toBeVisible()
+  if (await hide.isVisible()) await hide.click()
   await expect(page.getByTestId('ws-local')).toBeVisible()
   return sent
 }

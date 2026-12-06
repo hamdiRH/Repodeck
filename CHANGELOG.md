@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): Conflicts screen for a merge, rebase, cherry-pick or revert that stops (board: Conflicts). Files with conflicts, my version and their version side by side, Keep my / their / both for each conflict, Edit by hand, Mark file solved, Continue and Abort (asks first). "My version" is the user's own work also during a rebase. Files without markers (binary, deleted by one side) get whole-file choices
+- feat(engine): read a conflicted file for the screen (git-query conflict) and save a result made by hand (resolve mode text), with a copy saved first and a refusal while markers remain
+- test: marker parsing, choices, line endings, rebase side swap (unit); every button with answers given by the test; real merge and rebase conflicts, Edit by hand, Abort and a deleted file (e2e); engine read and solve by text (Go)
 - feat(ui): Undo, Recover and Discard all in the workspace (board: Workspace). Undo names what it takes back and asks first; the engine refuses if anything changed. Recover lists the copies saved before work was replaced or deleted: show, restore, delete, delete old ones. Discard all names every file and keeps a copy
 - test: Undo, Discard and Recover rules (unit); every button and refusal with answers given by the test; real undo of a commit, a discard and a branch deletion, a refused undo of a pushed commit, discard, show and restore of a saved copy
 - feat(ui): Fetch, Pull and Push in the workspace header (board: Workspace; Fetch and the word Publish for a branch with no remote branch are added on purpose). Push never forces; a rejected push offers Pull first. A pull where both sides changed asks Merge or Rebase (restore point first). Fix buttons from the engine: pull, link and pull, stash and try again, sign in again, publish
