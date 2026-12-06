@@ -15,6 +15,9 @@ import { ConflictsScreen } from './ConflictsScreen'
 import { isConflictOp } from '../conflicts'
 import { NoticeCard, type NoticeData } from './Notice'
 import { useSync } from '../useSync'
+import { useConsole } from '../useConsole'
+import { ConsolePanel } from './ConsolePanel'
+import { ExtraButtons } from './ExtraButtons'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
 type Props = { item: NavItem; connected: boolean; state: AppState | null; ask: Ask; hash: string }
@@ -26,15 +29,18 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
   const { loaded, loading, error, refresh, loadMore } = useWorkspace(project ? project.path : '', ask)
   const [showAnyway, setShowAnyway] = useState(false)
   const [notice, setNotice] = useState<NoticeData | null>(null)
-  useEffect(() => { setNotice(null); setShowAnyway(false) }, [project?.path])
+  useEffect(() => { setNotice(null); setShowAnyway(false); setConsoleOpen(false) }, [project?.path])
   useEffect(() => { if (loaded?.kind === 'view' && loaded.view.operation === '') setShowAnyway(false) }, [loaded])
   const current = loaded?.kind === 'view' ? loaded.view : null
+  const [consoleOpen, setConsoleOpen] = useState(false)
+  const con = useConsole(project ? project.path : '', consoleOpen, ask, () => void refresh())
   const sync = useSync(project ? project.path : '', current, ask, () => void refresh())
 
   return (
     <section className="page" aria-labelledby="page-title">
       <PageHead item={item}>
         {project && current && <ToolButtons view={current} path={project.path} ask={ask} onChanged={() => void refresh()} onNotice={setNotice} />}
+        {project && current && <ExtraButtons view={current} path={project.path} ask={ask} consoleOpen={consoleOpen} onConsole={() => setConsoleOpen((o) => !o)} onChanged={() => void refresh()} onNotice={setNotice} />}
         {project && current && <SyncButtons view={current} sync={sync} />}
         {project && <button type="button" className="btn" data-testid="ws-refresh" disabled={loading} onClick={() => void refresh()}>{loading ? t('ws.refreshing') : t('ws.refresh')}</button>}
       </PageHead>
@@ -44,6 +50,7 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
         <>
           <Header project={project} state={state} view={loaded?.kind === 'view' ? loaded.view : null} />
           <SyncNotice view={current} sync={sync} />
+          {consoleOpen && <ConsolePanel con={con} onClose={() => setConsoleOpen(false)} />}
           <NoticeCard notice={notice} onClose={() => setNotice(null)} />
           {error && <p className="bad" role="alert" data-testid="ws-error">{t('ws.error', { reason: error })}</p>}
           {loaded?.kind === 'problem' && (
