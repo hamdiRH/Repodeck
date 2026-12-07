@@ -70,9 +70,9 @@ test('the header, branches, history and changes come from the engine view', asyn
   const first = page.getByTestId('ws-commit').first()
   await expect(first).toContainText("Merge branch 'c1'")
   await expect(first).toContainText('just now')
-  await expect(first.getByTestId('ws-chip')).toHaveText(['main', 'origin/main'])
+  await expect(first.getByTestId('ws-chip').locator('.label-name')).toHaveText(['main'])
   await expect(page.getByTestId('ws-commit').nth(1)).toContainText('2 days ago')
-  await expect(page.getByTestId('ws-commit').nth(1).getByTestId('ws-chip')).toHaveText('v1.0')
+  await expect(page.getByTestId('ws-commit').nth(1).getByTestId('ws-chip').locator('.label-name')).toHaveText('v1.0')
   await expect(page.getByTestId('ws-commit').nth(1)).toContainText('bbbbbbb')
   await expect(page.getByTestId('ws-more')).toBeVisible()
   // changes
@@ -203,7 +203,7 @@ test('ten thousand commits: only the visible rows exist, and scrolling reaches t
   await expect(page.getByTestId('ws-commits')).toContainText('Commit number 5000')
   // each row draws lines and a dot
   await expect(page.getByTestId('ws-commit').first().locator('svg path')).toHaveCount(2)
-  await expect(page.getByTestId('ws-commit').first().locator('svg circle')).toHaveCount(1)
+  await expect(page.getByTestId('ws-commit').first().getByTestId('graph-node')).toHaveCount(1)
 })
 
 // ---------- Part 2: a real Git repository on the real engine (port 4181) ----------
@@ -281,6 +281,6 @@ test.describe('real engine', () => {
     await page.getByTestId('ws-change').filter({ hasText: 'a.txt' }).getByRole('button').click()
     await expect(page.getByTestId('ws-diff')).toContainText('+one changed')
     expect(await page.locator('[data-testid="ws-commit"] svg path').count()).toBeGreaterThan(1)
-    await expect(page.locator('[data-testid="ws-commit"] svg circle')).toHaveCount(2)
+    await expect(page.locator('[data-testid="ws-commit"] [data-testid="graph-node"]')).toHaveCount(2)
   })
 })

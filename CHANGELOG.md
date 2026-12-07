@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): the commit graph looks like the board (Workspace v2, patch 0037; S5-12). Each commit dot is the author's GitHub profile picture (read from the noreply address), or a coloured letter when there is none. Branch and tag labels now sit in their own column at the left of the graph, one label per branch: a branch that is on this computer and on GitHub is ONE label (no separate origin/x label), with icons for checked out, this computer and GitHub. The author column is gone; the name shows when you hover the dot or the message. Differences on purpose: the date stays in its own column and the short SHA stays at the right (the board has only the date)
+- test: labels, GitHub login from the address, dot size and colour (unit); one label for both places, icons, tags, picture and letter fallback, tooltips (e2e)
 - feat(ui): the three panels of the workspace can be resized (board: Workspace v2, patch 0036; S5-11). Drag the handle, use the arrow keys (Shift for bigger steps), or double-click or Enter to go back to the usual width. Each panel has a minimum and a maximum width, the middle panel keeps at least 360 px, and the sizes are remembered. Narrow windows still stack the panels
 - test: size rules, limits, middle minimum and saved sizes (unit); drag, limits, keyboard, reset and reload (e2e)
 - feat(ui): the side menu opens and closes (arrow button at the top of the menu; closed it shows icons only, with names for screen readers and hover). The choice is remembered. The theme switch is now an icon (sun or moon) with a name instead of the words Light and Dark (board: Workspace v2, patch 0035; S5-10)
