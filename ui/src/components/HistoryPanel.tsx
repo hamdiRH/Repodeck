@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ROW, graphWidth, laneX, colorOf, rowSegments, scrollToRow, visibleRange } from '../graph'
+import { ROW, graphLabels, graphWidth, laneX, rowSegments, scrollToRow, visibleRange } from '../graph'
+import { GraphNode } from './GraphNode'
+import { LabelChip } from './LabelChip'
 import { t, tn } from '../i18n'
-import { ago, refChips, shortHash, type Commit } from '../workspace'
+import { ago, shortHash, type Commit } from '../workspace'
 
 type Props = { commits: Commit[]; width: number; more: boolean; selected: string; onSelect: (hash: string) => void; onMore: () => void; loading: boolean; head: string }
 
@@ -18,7 +20,7 @@ export function HistoryPanel({ commits, width, more, selected, onSelect, onMore,
   const [top, setTop] = useState(0)
   const [view, setView] = useState(600)
   const gw = graphWidth(width)
-  const cols = `${gw}px minmax(0, 1fr) 96px 104px 64px`
+  const cols = `190px ${gw}px minmax(0, 1fr) 96px 64px`
   const { start, end } = visibleRange(top, view, commits.length)
   const now = Date.now()
 
@@ -44,7 +46,7 @@ export function HistoryPanel({ commits, width, more, selected, onSelect, onMore,
 
   return (
     <div className="card ws-history" aria-label={t('ws.history')}>
-      <div className="ws-cols lbl" style={{ gridTemplateColumns: cols }}><div>{t('ws.col.graph')}</div><div>{t('ws.col.message')}</div><div>{t('ws.col.author')}</div><div>{t('ws.col.date')}</div><div>{t('ws.col.sha')}</div></div>
+      <div className="ws-cols lbl" style={{ gridTemplateColumns: cols }}><div>{t('ws.col.labels')}</div><div>{t('ws.col.graph')}</div><div>{t('ws.col.message')}</div><div>{t('ws.col.date')}</div><div>{t('ws.col.sha')}</div></div>
       {commits.length === 0 && <p className="muted" data-testid="ws-nocommits">{t('ws.noCommits')}</p>}
       <div
         ref={box}
@@ -62,17 +64,17 @@ export function HistoryPanel({ commits, width, more, selected, onSelect, onMore,
         <ul className="ws-commits" data-testid="ws-commits" style={{ height: commits.length * ROW, position: 'relative' }}>
           {commits.slice(start, end).map((c, k) => {
             const i = start + k
-            const chips = refChips(c.refs)
+            const labels = graphLabels(c.refs)
             const on = c.hash === selected
             return (
               <li key={c.hash} className={on ? 'ws-commit on' : 'ws-commit'} data-testid="ws-commit" data-hash={c.hash} data-index={i} style={{ position: 'absolute', top: i * ROW, left: 0, right: 0, height: ROW }}>
                 <button type="button" className="ws-commit-btn" style={{ gridTemplateColumns: cols }} aria-pressed={on} onClick={() => onSelect(c.hash)}>
+                  <span className="ws-labels" data-testid="ws-labels">{labels.map((x) => <LabelChip key={`${x.kind}:${x.name}`} label={x} />)}</span>
                   <svg className="ws-lane" width={gw} height={ROW} viewBox={`0 0 ${gw} ${ROW}`} aria-hidden="true">
                     {rowSegments(c.lines, width).map((s, n) => <path key={n} d={s.d} fill="none" stroke={s.color} strokeWidth="2.5" strokeLinecap="round" />)}
-                    <circle cx={laneX(c.col, width)} cy={ROW / 2} r={c.hash === head ? 6.5 : 6} fill={c.hash === head ? colorOf(c.col) : 'var(--surface)'} stroke={colorOf(c.col)} strokeWidth="2.5" />
+                    <GraphNode id={shortHash(c.hash)} x={laneX(c.col, width)} y={ROW / 2} lanes={width} col={c.col} author={c.author} email={c.email} head={c.hash === head} />
                   </svg>
-                  <span className="row"><span className="ws-subject" title={c.subject}>{c.subject}</span>{chips.map((x) => <span key={`${x.kind}:${x.label}`} className={`chip mono ref-${x.kind}`} data-testid="ws-chip">{x.label}</span>)}</span>
-                  <span className="muted small ws-cell" title={c.email}>{c.author}</span>
+                  <span className="row"><span className="ws-subject" title={`${c.subject} (${c.author})`}>{c.subject}</span></span>
                   <span className="muted small ws-cell" title={c.date}>{when(c.date, now)}</span>
                   <span className="mono small muted ws-cell">{shortHash(c.hash)}</span>
                 </button>

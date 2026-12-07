@@ -1,4 +1,5 @@
 /** Drawing the commit graph. The engine decides the lanes; this only turns them into shapes. */
+import { refChips, type RefChip } from './workspace'
 
 export const ROW = 44
 export const LANE_COLORS = ['#8B6CFF', '#22D3EE', '#34D399', '#F5B942', '#FF6B86', '#6BA7FF']
@@ -62,3 +63,43 @@ export function classifyDiff(text: string, limit = 2000): { lines: DiffLine[]; c
   })
   return { lines, cut: all.length > limit }
 }
+
+/** The picture on a commit dot is as big as the space between lanes allows. */
+export const nodeRadius = (lanes: number): number => (lanes <= 1 ? 13 : Math.max(7, Math.min(13, Math.floor(laneGap(lanes) / 2) - 1)))
+
+/**
+ * One label per branch (board: Workspace v2). A branch that is on this computer and on GitHub is ONE label, so
+ * "staging" and "origin/staging" are not shown twice. The icons say where it lives; the tick says it is checked out.
+ */
+export type GraphLabel = { name: string; kind: 'branch' | 'tag'; current: boolean; local: boolean; remote: boolean }
+export function graphLabels(refs: string[]): GraphLabel[] {
+  const out: GraphLabel[] = []
+  const chips = refChips(refs)
+  const locals = new Set(chips.filter((c) => c.kind === 'head' || c.kind === 'branch').map((c) => c.label))
+  for (const c of chips) {
+    if (c.kind === 'tag') out.push({ name: c.label, kind: 'tag', current: false, local: false, remote: false })
+    else if (c.kind === 'head' && c.label === 'HEAD') out.push({ name: 'HEAD', kind: 'branch', current: true, local: true, remote: false })
+    else if (c.kind === 'head' || c.kind === 'branch') out.push({ name: c.label, kind: 'branch', current: c.kind === 'head', local: true, remote: remoteHas(chips, c.label) })
+    else {
+      const name = c.label.replace(/^origin\//, '')
+      if (c.label.startsWith('origin/') && locals.has(name)) continue // merged into its local label
+      out.push({ name: c.label.startsWith('origin/') ? name : c.label, kind: 'branch', current: false, local: false, remote: true })
+    }
+  }
+  return out
+}
+const remoteHas = (chips: RefChip[], name: string): boolean => chips.some((c) => c.kind === 'remote' && c.label === `origin/${name}`)
+
+/** The GitHub login hidden in a noreply address: "123+name@users.noreply.github.com" or "name@users.noreply.github.com". */
+export function loginFromEmail(email: string): string {
+  const m = /^(?:\d+\+)?([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))@users\.noreply\.github\.com$/i.exec(email.trim())
+  return m ? m[1]! : ''
+}
+
+/** A steady colour for a person without a picture, from the name. */
+export function personColor(seed: string): string {
+  let h = 0
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return LANE_COLORS[h % LANE_COLORS.length]!
+}
+export const initialOf = (name: string): string => (name.trim()[0] ?? '?').toUpperCase()

@@ -67,3 +67,42 @@ test('commit info and diff answers are read safely', () => {
   assert.equal(parseDiffText({ diff: 3 }), '')
   assert.equal(parseDiffText(null), '')
 })
+
+import { graphLabels, initialOf, loginFromEmail, nodeRadius, personColor } from '../../src/graph'
+
+test('a branch on this computer and on GitHub is ONE label with both icons', () => {
+  const l = graphLabels(['HEAD -> refs/heads/staging', 'refs/remotes/origin/staging'])
+  assert.deepEqual(l, [{ name: 'staging', kind: 'branch', current: true, local: true, remote: true }])
+})
+
+test('local only, GitHub only, other remotes and tags', () => {
+  assert.deepEqual(graphLabels(['refs/heads/feat/x']), [{ name: 'feat/x', kind: 'branch', current: false, local: true, remote: false }])
+  assert.deepEqual(graphLabels(['refs/remotes/origin/fix/y']), [{ name: 'fix/y', kind: 'branch', current: false, local: false, remote: true }])
+  assert.deepEqual(graphLabels(['refs/remotes/upstream/main']), [{ name: 'upstream/main', kind: 'branch', current: false, local: false, remote: true }])
+  assert.deepEqual(graphLabels(['tag: v1.0']), [{ name: 'v1.0', kind: 'tag', current: false, local: false, remote: false }])
+  assert.deepEqual(graphLabels(['refs/remotes/origin/HEAD']), [])
+  assert.deepEqual(graphLabels([]), [])
+})
+
+test('a remote branch with another name stays its own label', () => {
+  const l = graphLabels(['refs/heads/a', 'refs/remotes/origin/b'])
+  assert.deepEqual(l.map((x) => [x.name, x.local, x.remote]), [['a', true, false], ['b', false, true]])
+})
+
+test('the GitHub login is read from a noreply address, and only from there', () => {
+  assert.equal(loginFromEmail('223556219+Copilot@users.noreply.github.com'), 'Copilot')
+  assert.equal(loginFromEmail('hamdiRH@users.noreply.github.com'), 'hamdiRH')
+  assert.equal(loginFromEmail('b@x.dev'), '')
+  assert.equal(loginFromEmail(''), '')
+  assert.equal(loginFromEmail('a b@users.noreply.github.com'), '')
+})
+
+test('a picture fits between lanes; the colour of a person is steady', () => {
+  assert.equal(nodeRadius(1), 13)
+  assert.ok(nodeRadius(3) <= 13 && nodeRadius(3) >= 7)
+  assert.ok(nodeRadius(80) >= 7)
+  assert.equal(personColor('Bob'), personColor('Bob'))
+  assert.ok(LANE_COLORS.includes(personColor('x')))
+  assert.equal(initialOf(' ann'), 'A')
+  assert.equal(initialOf(''), '?')
+})
