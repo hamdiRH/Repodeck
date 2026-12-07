@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { NavItem } from '../nav'
 import type { AppState, Project } from '../api/state'
 import { accountLabelOf } from '../projects'
@@ -15,6 +15,8 @@ import { ConflictsScreen } from './ConflictsScreen'
 import { isConflictOp } from '../conflicts'
 import { NoticeCard, type NoticeData } from './Notice'
 import { useSync } from '../useSync'
+import { DEFAULTS, LIMITS, columns, dragged, fit, loadSizes, saveSizes, type Sizes } from '../panels'
+import { Splitter } from './Splitter'
 import { useConsole } from '../useConsole'
 import { ConsolePanel } from './ConsolePanel'
 import { ExtraButtons } from './ExtraButtons'
@@ -113,11 +115,30 @@ function Panels({ view, path, ask, loading, onMore, onChanged, onNotice }: { vie
   const [selected, setSelected] = useState('')
   // a commit that is no longer in the list (after a refresh) is forgotten
   const stillThere = selected !== '' && view.commits.some((c) => c.hash === selected)
+  const grid = useRef<HTMLDivElement | null>(null)
+  const start = useRef(0)
+  const [sizes, setSizes] = useState<Sizes>(loadSizes)
+  const [total, setTotal] = useState(1440)
+  useEffect(() => {
+    const el = grid.current
+    if (!el) return
+    const read = () => setTotal(el.getBoundingClientRect().width || 1440)
+    read()
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read)
+    ro?.observe(el)
+    return () => ro?.disconnect()
+  }, [])
+  const fitted = fit(sizes, total)
+  const change = (next: Sizes) => { setSizes(next); saveSizes(next) }
+  const move = (side: 'left' | 'right', from: number, delta: number) => change(dragged(fitted, side, from, delta, total))
+  const reset = (side: 'left' | 'right') => change({ ...fitted, [side]: DEFAULTS[side] })
   useEffect(() => { if (selected !== '' && !stillThere) setSelected('') }, [selected, stillThere])
   return (
-    <div className="ws-grid" data-testid="ws-panels">
+    <div className="ws-grid" data-testid="ws-panels" ref={grid} style={{ gridTemplateColumns: columns(fitted) }}>
       <BranchPanel view={view} path={path} ask={ask} onChanged={onChanged} />
+      <Splitter side="left" label="panels.left" value={fitted.left} min={LIMITS.left.min} max={LIMITS.left.max} onStart={() => { start.current = fitted.left }} onDrag={(d) => move('left', start.current, d)} onKey={(d) => move('left', fitted.left, d)} onReset={() => reset('left')} />
       <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMore={onMore} loading={loading} head={view.head} />
+      <Splitter side="right" label="panels.right" value={fitted.right} min={LIMITS.right.min} max={LIMITS.right.max} onStart={() => { start.current = fitted.right }} onDrag={(d) => move('right', start.current, d)} onKey={(d) => move('right', fitted.right, -d)} onReset={() => reset('right')} />
       <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} view={view} onBack={() => setSelected('')} onChanged={onChanged} onNotice={onNotice} />
     </div>
   )

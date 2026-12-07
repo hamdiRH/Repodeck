@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0 (in progress)
+- feat(ui): the three panels of the workspace can be resized (board: Workspace v2, patch 0036; S5-11). Drag the handle, use the arrow keys (Shift for bigger steps), or double-click or Enter to go back to the usual width. Each panel has a minimum and a maximum width, the middle panel keeps at least 360 px, and the sizes are remembered. Narrow windows still stack the panels
+- test: size rules, limits, middle minimum and saved sizes (unit); drag, limits, keyboard, reset and reload (e2e)
 - feat(ui): the side menu opens and closes (arrow button at the top of the menu; closed it shows icons only, with names for screen readers and hover). The choice is remembered. The theme switch is now an icon (sun or moon) with a name instead of the words Light and Dark (board: Workspace v2, patch 0035; S5-10)
 - test: menu state rules (unit); close, reopen, navigate while closed, remember after reload, theme icon with its name, engine status for screen readers (e2e)
 - feat(ui): Console, Apply patch and Pull request in the workspace header (board: Workspace; the board has no design for the console or the patch window, they are added on purpose). The console shows what Repodeck ran, runs one typed command at a time, can be stopped, remembers earlier commands (Up and Down) and says that Repodeck's safety rules do not apply there. Apply patch checks the file first, lists the files it changes, applies only after the user agrees, and Undo takes it back. Pull request opens the branch on GitHub and is off without a published branch
