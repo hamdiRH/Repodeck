@@ -306,27 +306,63 @@ func view(repo string, limit int) (v View, err error) {
 
 var hashRe = regexp.MustCompile(`^[0-9a-f]{40,64}$`)
 
+// Person is someone named in a commit: the author, the committer or a co-author.
+type Person struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
 type CommitInfo struct {
 	Hash    string   `json:"hash"`
-	Author  string   `json:"author"`
+	Author  string   `json:"author"` // "Name <email>", as before
 	Date    string   `json:"date"`
 	Message string   `json:"message"`
 	Files   []Change `json:"files"`
+	// Who and where, for the detail panel.
+	AuthorP       Person   `json:"authorPerson"`
+	Committer     Person   `json:"committer"`
+	CommittedDate string   `json:"committedDate"`
+	Parents       []string `json:"parents"`
+	CoAuthors     []Person `json:"coAuthors"`
+}
+
+var coAuthorRe = regexp.MustCompile(`(?im)^co-authored-by:[ \t]*(.*?)[ \t]*<([^<>\s]+@[^<>\s]+)>[ \t]*$`)
+
+// coAuthors reads the "Co-authored-by" lines of a message. The same person is listed once.
+func coAuthors(message string) []Person {
+	list := []Person{}
+	seen := map[string]bool{}
+	for _, m := range coAuthorRe.FindAllStringSubmatch(message, -1) {
+		key := strings.ToLower(m[2])
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		name := strings.TrimSpace(m[1])
+		if name == "" {
+			name = m[2]
+		}
+		list = append(list, Person{Name: name, Email: m[2]})
+	}
+	return list
 }
 
 func commitInfo(repo, hash string) (info CommitInfo, err error) {
 	if !hashRe.MatchString(hash) {
 		return info, errors.New("unknown commit")
 	}
-	out, err := read(repo, "log", "-1", "--no-show-signature", "--pretty=format:%an <%ae>%x00%aI%x00%B", hash, "--")
+	out, err := read(repo, "log", "-1", "--no-show-signature", "--pretty=format:%an <%ae>%x00%aI%x00%an%x00%ae%x00%cn%x00%ce%x00%cI%x00%P%x00%B", hash, "--")
 	if err != nil {
 		return info, err
 	}
-	f := strings.SplitN(out, "\x00", 3)
-	if len(f) != 3 {
+	f := strings.SplitN(out, "\x00", 9)
+	if len(f) != 9 {
 		return info, errors.New("unknown commit")
 	}
-	info = CommitInfo{Hash: hash, Author: f[0], Date: f[1], Message: strings.TrimSpace(f[2]), Files: []Change{}}
+	msg := strings.TrimSpace(f[8])
+	info = CommitInfo{Hash: hash, Author: f[0], Date: f[1], Message: msg, Files: []Change{},
+		AuthorP: Person{Name: f[2], Email: f[3]}, Committer: Person{Name: f[4], Email: f[5]}, CommittedDate: f[6],
+		Parents: strings.Fields(f[7]), CoAuthors: coAuthors(msg)}
 	// A merge is compared with its first parent: what it brought into the branch.
 	out, err = read(repo, "show", "--format=", "--name-status", "-z", "-M", "--diff-merges=first-parent", hash, "--")
 	if err != nil {

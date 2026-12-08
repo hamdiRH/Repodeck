@@ -140,7 +140,9 @@ test('selecting a commit shows its message and files; a file shows its colored d
   await page.getByTestId('ws-commit').first().getByRole('button').click()
   await expect(page.getByTestId('ws-commit-panel')).toBeVisible()
   expect(infos[0]).toMatchObject({ path: 'C:\\code\\api', git: { hash: 'a'.repeat(40) } })
-  await expect(page.getByTestId('ws-message')).toContainText('Body line')
+  await expect(page.getByTestId('ws-message')).toHaveText("Merge branch 'c1'") // the title; the rest of the message is the body
+  await expect(page.getByTestId('ws-body')).toHaveText('Body line')
+  await expect(page.getByTestId('person-author')).toContainText('bob') // an older answer without people still names the author
   await expect(page.getByTestId('ws-change')).toHaveCount(2)
   await page.getByTestId('ws-change').first().getByRole('button').click()
   await expect(page.getByTestId('ws-diff')).toContainText('port := 9090')
