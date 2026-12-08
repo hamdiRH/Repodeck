@@ -7,6 +7,7 @@ import { pathFromHash, workspaceHash, type WorkView } from '../workspace'
 import { useWorkspace } from '../useWorkspace'
 import { BranchPanel } from './BranchPanel'
 import { DetailPanel } from './DetailPanel'
+import { DiffPanel } from './DiffPanel'
 import { HistoryPanel } from './HistoryPanel'
 import { PageHead } from './Page'
 import { SyncButtons, SyncNotice } from './SyncBar'
@@ -112,7 +113,10 @@ function Header({ project, state, view }: { project: Project; state: AppState; v
 }
 
 function Panels({ view, path, ask, loading, onMore, onChanged, onNotice }: { view: WorkView; path: string; ask: Ask; loading: boolean; onMore: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }) {
-  const [selected, setSelected] = useState('')
+  const [selected, setSelectedRaw] = useState('')
+  const [file, setFile] = useState('')
+  // choosing another commit closes the file that was open
+  const setSelected = (hash: string) => { setSelectedRaw(hash); setFile('') }
   // a commit that is no longer in the list (after a refresh) is forgotten
   const stillThere = selected !== '' && view.commits.some((c) => c.hash === selected)
   const grid = useRef<HTMLDivElement | null>(null)
@@ -132,14 +136,14 @@ function Panels({ view, path, ask, loading, onMore, onChanged, onNotice }: { vie
   const change = (next: Sizes) => { setSizes(next); saveSizes(next) }
   const move = (side: 'left' | 'right', from: number, delta: number) => change(dragged(fitted, side, from, delta, total))
   const reset = (side: 'left' | 'right') => change({ ...fitted, [side]: DEFAULTS[side] })
-  useEffect(() => { if (selected !== '' && !stillThere) setSelected('') }, [selected, stillThere])
+  useEffect(() => { if (selected !== '' && !stillThere) setSelected('') }, [selected, stillThere]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="ws-grid" data-testid="ws-panels" ref={grid} style={{ gridTemplateColumns: columns(fitted) }}>
       <BranchPanel view={view} path={path} ask={ask} onChanged={onChanged} onJump={setSelected} />
       <Splitter side="left" label="panels.left" value={fitted.left} min={LIMITS.left.min} max={LIMITS.left.max} onStart={() => { start.current = fitted.left }} onDrag={(d) => move('left', start.current, d)} onKey={(d) => move('left', fitted.left, d)} onReset={() => reset('left')} />
-      <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMore={onMore} loading={loading} head={view.head} />
+      {file !== '' ? <DiffPanel path={path} ask={ask} commit={stillThere ? selected : ''} file={file} stamp={stillThere ? '' : `${view.head}|${view.changes.map((c) => c.path + c.code).join(',')}`} onClose={() => setFile('')} /> : <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMore={onMore} loading={loading} head={view.head} />}
       <Splitter side="right" label="panels.right" value={fitted.right} min={LIMITS.right.min} max={LIMITS.right.max} onStart={() => { start.current = fitted.right }} onDrag={(d) => move('right', start.current, d)} onKey={(d) => move('right', fitted.right, -d)} onReset={() => reset('right')} />
-      <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} view={view} onBack={() => setSelected('')} onChanged={onChanged} onNotice={onNotice} />
+      <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} view={view} file={file} onOpen={setFile} onBack={() => setSelected('')} onChanged={onChanged} onNotice={onNotice} />
     </div>
   )
 }
