@@ -37,6 +37,7 @@ async function open(page: Page, w: Partial<World> = {}) {
   const sent: Sent[] = []
   await page.route('**/api/git-query', async (r) => {
     const body = r.request().postDataJSON()
+    if (body.git.op === 'pulls') { await r.fulfill({ json: { pulls: [], note: '' } }); return } // the left column asks on its own; not what these tests look at
     sent.push({ api: 'git-query', body })
     await r.fulfill({ json: world.files[body.git.file] ?? { problem: { title: 'Not in conflict', help: '', details: '', fixes: [] } } })
   })

@@ -135,7 +135,7 @@ function Panels({ view, path, ask, loading, onMore, onChanged, onNotice }: { vie
   useEffect(() => { if (selected !== '' && !stillThere) setSelected('') }, [selected, stillThere])
   return (
     <div className="ws-grid" data-testid="ws-panels" ref={grid} style={{ gridTemplateColumns: columns(fitted) }}>
-      <BranchPanel view={view} path={path} ask={ask} onChanged={onChanged} />
+      <BranchPanel view={view} path={path} ask={ask} onChanged={onChanged} onJump={setSelected} />
       <Splitter side="left" label="panels.left" value={fitted.left} min={LIMITS.left.min} max={LIMITS.left.max} onStart={() => { start.current = fitted.left }} onDrag={(d) => move('left', start.current, d)} onKey={(d) => move('left', fitted.left, d)} onReset={() => reset('left')} />
       <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMore={onMore} loading={loading} head={view.head} />
       <Splitter side="right" label="panels.right" value={fitted.right} min={LIMITS.right.min} max={LIMITS.right.max} onStart={() => { start.current = fitted.right }} onDrag={(d) => move('right', start.current, d)} onKey={(d) => move('right', fitted.right, -d)} onReset={() => reset('right')} />
