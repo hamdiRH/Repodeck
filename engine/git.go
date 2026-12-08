@@ -677,6 +677,7 @@ type gitRequest struct {
 	Mode      string `json:"mode"`
 	Confirmed bool   `json:"confirmed"` // the user accepted a warning
 	Command   string `json:"command"`
+	Lines     []int  `json:"lines"` // numbers of the lines chosen inside a hunk
 }
 
 // isRepoRoot stops git from silently using a parent repository.

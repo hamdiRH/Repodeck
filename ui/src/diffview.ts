@@ -1,7 +1,8 @@
 /** Reading a unified diff into rows that can be drawn as one column or as two (Workspace v2, diff in the main panel). */
 
 export type RowKind = 'add' | 'del' | 'ctx' | 'hunk' | 'note'
-export type Row = { kind: RowKind; old: number | null; new: number | null; text: string }
+/** hunk: which hunk the row is in (-1 before the first); body: its place after the @@ line, counting from 0 (-1 for the @@ line itself). */
+export type Row = { kind: RowKind; old: number | null; new: number | null; text: string; hunk: number; body: number }
 export type ParsedDiff = { meta: string[]; rows: Row[]; binary: boolean; cut: boolean }
 
 const META = /^(diff --git|index |--- |\+\+\+ |new file|deleted file|similarity|rename |old mode|new mode|copy )/
@@ -16,6 +17,8 @@ export function parseDiff(text: string, limit = 3000): ParsedDiff {
   let newNo = 0
   let inHunk = false
   let cut = false
+  let hunk = -1
+  let body = 0
   for (const raw of all) {
     if (rows.length >= limit) { cut = true; break }
     const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw)
@@ -23,7 +26,9 @@ export function parseDiff(text: string, limit = 3000): ParsedDiff {
       inHunk = true
       oldNo = Number(h[1])
       newNo = Number(h[2])
-      rows.push({ kind: 'hunk', old: null, new: null, text: raw })
+      hunk++
+      body = 0
+      rows.push({ kind: 'hunk', old: null, new: null, text: raw, hunk, body: -1 })
       continue
     }
     if (!inHunk) {
@@ -31,10 +36,10 @@ export function parseDiff(text: string, limit = 3000): ParsedDiff {
       if (META.test(raw) || binary || raw !== '') meta.push(raw)
       continue
     }
-    if (raw.startsWith('\\')) rows.push({ kind: 'note', old: null, new: null, text: raw })
-    else if (raw.startsWith('+')) rows.push({ kind: 'add', old: null, new: newNo++, text: raw.slice(1) })
-    else if (raw.startsWith('-')) rows.push({ kind: 'del', old: oldNo++, new: null, text: raw.slice(1) })
-    else rows.push({ kind: 'ctx', old: oldNo++, new: newNo++, text: raw.startsWith(' ') ? raw.slice(1) : raw })
+    if (raw.startsWith('\\')) rows.push({ kind: 'note', old: null, new: null, text: raw, hunk, body: body++ })
+    else if (raw.startsWith('+')) rows.push({ kind: 'add', old: null, new: newNo++, text: raw.slice(1), hunk, body: body++ })
+    else if (raw.startsWith('-')) rows.push({ kind: 'del', old: oldNo++, new: null, text: raw.slice(1), hunk, body: body++ })
+    else rows.push({ kind: 'ctx', old: oldNo++, new: newNo++, text: raw.startsWith(' ') ? raw.slice(1) : raw, hunk, body: body++ })
   }
   return { meta, rows, binary, cut }
 }
@@ -85,3 +90,18 @@ export function loadMode(): DiffMode {
 export function saveMode(m: DiffMode): void {
   try { localStorage.setItem(KEY, m) } catch { /* it still applies for this session */ }
 }
+
+/** The text of one hunk as Git printed it, so the engine can check that it is still the same. */
+export function hunkText(rows: Row[], hunk: number): string {
+  const mark = (r: Row): string => (r.kind === 'add' ? '+' : r.kind === 'del' ? '-' : r.kind === 'ctx' ? ' ' : '')
+  return rows.filter((r) => r.hunk === hunk).map((r) => (r.kind === 'hunk' || r.kind === 'note' ? r.text : mark(r) + r.text)).join('\n')
+}
+
+/** Lines of a hunk that are changes (the only ones that can be chosen). */
+export const isChange = (r: Row): boolean => r.kind === 'add' || r.kind === 'del'
+
+/** The chosen lines of one hunk, as numbers after its @@ line, in order. */
+export function chosenIn(rows: Row[], hunk: number, picked: ReadonlySet<string>): number[] {
+  return rows.filter((r) => r.hunk === hunk && isChange(r) && picked.has(pickKey(r))).map((r) => r.body)
+}
+export const pickKey = (r: Row): string => `${r.hunk}:${r.body}`

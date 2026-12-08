@@ -119,6 +119,8 @@ function Panels({ view, path, ask, loading, onMore, onChanged, onNotice }: { vie
   const setSelected = (hash: string) => { setSelectedRaw(hash); setFile('') }
   // a commit that is no longer in the list (after a refresh) is forgotten
   const stillThere = selected !== '' && view.commits.some((c) => c.hash === selected)
+  // a file of the working folder that is no longer changed (reverted, committed) has nothing left to show
+  useEffect(() => { if (file !== '' && !(selected !== '' && stillThere) && !view.changes.some((c) => c.path === file)) setFile('') }, [file, selected, stillThere, view.changes])
   const grid = useRef<HTMLDivElement | null>(null)
   const start = useRef(0)
   const [sizes, setSizes] = useState<Sizes>(loadSizes)
@@ -141,7 +143,7 @@ function Panels({ view, path, ask, loading, onMore, onChanged, onNotice }: { vie
     <div className="ws-grid" data-testid="ws-panels" ref={grid} style={{ gridTemplateColumns: columns(fitted) }}>
       <BranchPanel view={view} path={path} ask={ask} onChanged={onChanged} onJump={setSelected} />
       <Splitter side="left" label="panels.left" value={fitted.left} min={LIMITS.left.min} max={LIMITS.left.max} onStart={() => { start.current = fitted.left }} onDrag={(d) => move('left', start.current, d)} onKey={(d) => move('left', fitted.left, d)} onReset={() => reset('left')} />
-      {file !== '' ? <DiffPanel path={path} ask={ask} commit={stillThere ? selected : ''} file={file} stamp={stillThere ? '' : `${view.head}|${view.changes.map((c) => c.path + c.code).join(',')}`} onClose={() => setFile('')} onCommit={setSelected} /> : <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMore={onMore} loading={loading} head={view.head} />}
+      {file !== '' ? <DiffPanel path={path} ask={ask} commit={stillThere ? selected : ''} file={file} stamp={stillThere ? '' : `${view.head}|${view.changes.map((c) => c.path + c.code).join(',')}`} onClose={() => setFile('')} onCommit={setSelected} view={view} canRevert={!stillThere && view.operation === '' && view.changes.some((c) => c.path === file && c.code === 'M')} onChanged={onChanged} onNotice={onNotice} /> : <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMore={onMore} loading={loading} head={view.head} />}
       <Splitter side="right" label="panels.right" value={fitted.right} min={LIMITS.right.min} max={LIMITS.right.max} onStart={() => { start.current = fitted.right }} onDrag={(d) => move('right', start.current, d)} onKey={(d) => move('right', fitted.right, -d)} onReset={() => reset('right')} />
       <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} view={view} file={file} onOpen={setFile} onBack={() => setSelected('')} onChanged={onChanged} onNotice={onNotice} />
     </div>
