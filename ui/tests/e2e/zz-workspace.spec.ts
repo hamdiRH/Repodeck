@@ -280,6 +280,7 @@ test.describe('real engine', () => {
     await page.getByTestId('ws-back').click()
     await page.getByTestId('ws-change').filter({ hasText: 'a.txt' }).getByRole('button').click()
     await expect(page.getByTestId('ws-diff')).toContainText('+one changed')
+    await page.getByTestId('diff-close').click() // the diff takes the place of the history until it is closed
     expect(await page.locator('[data-testid="ws-commit"] svg path').count()).toBeGreaterThan(1)
     await expect(page.locator('[data-testid="ws-commit"] [data-testid="graph-node"]')).toHaveCount(2)
   })
