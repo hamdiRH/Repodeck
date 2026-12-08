@@ -10,7 +10,7 @@ type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<st
 type Props = { view: WorkView; path: string; ask: Ask; onChanged: () => void; onNotice: (n: NoticeData) => void }
 
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
-const toNotice = (o: Outcome): NoticeData => (o.ok ? { tone: o.message.startsWith('Conflicts found') ? 'warn' : 'good', text: o.message, problem: null } : { tone: 'bad', text: o.reason, problem: o.problem })
+export const toNotice = (o: Outcome): NoticeData => (o.ok ? { tone: o.message.startsWith('Conflicts found') ? 'warn' : 'good', text: o.message, problem: null } : { tone: 'bad', text: o.reason, problem: o.problem })
 
 /** Undo and Recover, in the header between Pull request and Pull on the Workspace board. */
 export function ToolButtons({ view, path, ask, onChanged, onNotice }: Props) {

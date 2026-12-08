@@ -4,7 +4,7 @@ import type { Problem, Undo, WorkView } from './workspace'
 
 /** Undo, saved copies (Recover) and Discard. Everything that overwrites files is saved first by the engine. */
 
-const KINDS = ['commit', 'merge', 'rebase', 'pull', 'cherry-pick', 'revert', 'checkout', 'create', 'delete', 'rename', 'stash', 'discard', 'patch', 'reset', 'tag', 'restore', 'ignore'] as const
+const KINDS = ['commit', 'merge', 'rebase', 'pull', 'cherry-pick', 'revert', 'checkout', 'create', 'delete', 'rename', 'stash', 'discard', 'patch', 'hunk', 'reset', 'tag', 'restore', 'ignore'] as const
 /** The words for "what Undo would take back"; an unknown kind still gets a safe, general sentence. */
 export const undoKey = (kind: string): TextKey => ((KINDS as readonly string[]).includes(kind) ? `undo.kind.${kind}` : 'undo.kind.other') as TextKey
 export const undoKinds = KINDS

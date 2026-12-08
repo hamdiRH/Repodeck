@@ -743,7 +743,7 @@ func undo(repo, id string) (string, error) {
 		err = run("reset", mode, u.Before)
 	case "tag":
 		err = run("update-ref", "-d", "refs/tags/"+u.Name, u.Hash)
-	case "discard", "patch", "restore", "ignore":
+	case "discard", "patch", "restore", "ignore", "hunk":
 		paths := make([]string, len(u.Now))
 		for i, f := range u.Now {
 			paths[i] = f.Path
