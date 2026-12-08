@@ -1,3 +1,4 @@
+import { parsePerson, type Person } from './detail'
 import type { TextKey } from './i18n'
 
 /** What the Git workspace screen reads from the engine (`git-view`), made safe to draw. */
@@ -99,11 +100,25 @@ export function pathFromHash(hash: string): string {
 }
 
 export type CommitFile = { path: string; orig: string; code: string }
-export type CommitDetail = { hash: string; author: string; date: string; message: string; files: CommitFile[] }
+export type CommitDetail = {
+  hash: string; author: string; date: string; message: string; files: CommitFile[]
+  authorPerson: Person; committer: Person; committedDate: string; parents: string[]; coAuthors: Person[]
+}
+const person = (v: unknown, fallback: Person): Person => {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  return typeof o.name === 'string' || typeof o.email === 'string' ? { name: str(o.name), email: str(o.email) } : fallback
+}
 export function parseCommitInfo(raw: unknown): CommitDetail | null {
   const r = (raw && typeof raw === 'object' ? (raw as Record<string, unknown>).info : null) as Record<string, unknown> | null
   if (!r || typeof r !== 'object' || typeof r.hash !== 'string') return null
-  return { hash: r.hash, author: str(r.author), date: str(r.date), message: str(r.message), files: list(r.files).map((x) => ({ path: str(x.path), orig: str(x.orig), code: str(x.code) })).filter((x) => x.path !== '') }
+  const authorPerson = person(r.authorPerson, parsePerson(str(r.author)))
+  return {
+    hash: r.hash, author: str(r.author), date: str(r.date), message: str(r.message),
+    files: list(r.files).map((x) => ({ path: str(x.path), orig: str(x.orig), code: str(x.code) })).filter((x) => x.path !== ''),
+    authorPerson, committer: person(r.committer, authorPerson), committedDate: str(r.committedDate) || str(r.date),
+    parents: Array.isArray(r.parents) ? r.parents.filter((x): x is string => typeof x === 'string' && /^[0-9a-f]{40,64}$/.test(x)) : [],
+    coAuthors: list(r.coAuthors).map((x) => ({ name: str(x.name), email: str(x.email) })).filter((x) => x.email !== ''),
+  }
 }
 export const parseDiffText = (raw: unknown): string => (raw && typeof raw === 'object' && typeof (raw as Record<string, unknown>).diff === 'string' ? ((raw as Record<string, unknown>).diff as string) : '')
 

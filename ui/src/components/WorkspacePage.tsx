@@ -64,7 +64,7 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
             </div>
           )}
           {loaded?.kind === 'view' && isConflictOp(loaded.view.operation) && !showAnyway && <ConflictsScreen view={loaded.view} path={project.path} ask={ask} onChanged={() => void refresh()} onNotice={setNotice} onShowWorkspace={() => setShowAnyway(true)} />}
-          {loaded?.kind === 'view' && (!isConflictOp(loaded.view.operation) || showAnyway) && <Panels view={loaded.view} path={project.path} ask={ask} loading={loading} onMore={loadMore} onChanged={() => void refresh()} onNotice={setNotice} />}
+          {loaded?.kind === 'view' && (!isConflictOp(loaded.view.operation) || showAnyway) && <Panels view={loaded.view} path={project.path} github={project.github} ask={ask} loading={loading} onMore={loadMore} onChanged={() => void refresh()} onNotice={setNotice} />}
           {!loaded && !error && <div className="card" role="status" data-testid="ws-loading"><p className="muted">{t('ws.loading')}</p></div>}
         </>
       )}
@@ -112,7 +112,7 @@ function Header({ project, state, view }: { project: Project; state: AppState; v
   )
 }
 
-function Panels({ view, path, ask, loading, onMore, onChanged, onNotice }: { view: WorkView; path: string; ask: Ask; loading: boolean; onMore: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }) {
+function Panels({ view, path, github, ask, loading, onMore, onChanged, onNotice }: { view: WorkView; path: string; github: string; ask: Ask; loading: boolean; onMore: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }) {
   const [selected, setSelectedRaw] = useState('')
   const [file, setFile] = useState('')
   // choosing another commit closes the file that was open
@@ -145,7 +145,7 @@ function Panels({ view, path, ask, loading, onMore, onChanged, onNotice }: { vie
       <Splitter side="left" label="panels.left" value={fitted.left} min={LIMITS.left.min} max={LIMITS.left.max} onStart={() => { start.current = fitted.left }} onDrag={(d) => move('left', start.current, d)} onKey={(d) => move('left', fitted.left, d)} onReset={() => reset('left')} />
       {file !== '' ? <DiffPanel path={path} ask={ask} commit={stillThere ? selected : ''} file={file} stamp={stillThere ? '' : `${view.head}|${view.changes.map((c) => c.path + c.code).join(',')}`} onClose={() => setFile('')} onCommit={setSelected} view={view} canRevert={!stillThere && view.operation === '' && view.changes.some((c) => c.path === file && c.code === 'M')} onChanged={onChanged} onNotice={onNotice} /> : <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMore={onMore} loading={loading} head={view.head} />}
       <Splitter side="right" label="panels.right" value={fitted.right} min={LIMITS.right.min} max={LIMITS.right.max} onStart={() => { start.current = fitted.right }} onDrag={(d) => move('right', start.current, d)} onKey={(d) => move('right', fitted.right, -d)} onReset={() => reset('right')} />
-      <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} view={view} file={file} onOpen={setFile} onBack={() => setSelected('')} onChanged={onChanged} onNotice={onNotice} />
+      <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} view={view} file={file} github={github} onOpen={setFile} onSelect={setSelected} onBack={() => setSelected('')} onChanged={onChanged} onNotice={onNotice} />
     </div>
   )
 }
