@@ -2,13 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { changeStarts, loadMode, parseDiff, rowChanged, saveMode, splitChanged, splitRows, stepChange, type DiffMode, type Row } from '../diffview'
 import { parseDiffText, shortHash } from '../workspace'
+import { FILE_TABS, type FileTab } from '../filetools'
+import { BlameView, FileView, HistoryView } from './FileTools'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
-type Props = { path: string; ask: Ask; commit: string; file: string; stamp: string; onClose: () => void }
+type Props = { path: string; ask: Ask; commit: string; file: string; stamp: string; onClose: () => void; onCommit: (hash: string) => void }
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** The changes of one file, in the middle of the workspace where the history was (board: Workspace v2, diff view). */
-export function DiffPanel({ path, ask, commit, file, stamp, onClose }: Props) {
+export function DiffPanel({ path, ask, commit, file, stamp, onClose, onCommit }: Props) {
+  const [tab, setTab] = useState<FileTab>('diff')
+  useEffect(() => { setTab('diff') }, [file, commit])
   const [text, setText] = useState<string | null>(null)
   const [err, setErr] = useState('')
   const [mode, setMode] = useState<DiffMode>(loadMode)
@@ -75,7 +79,7 @@ export function DiffPanel({ path, ask, commit, file, stamp, onClose }: Props) {
           <strong className="mono" data-testid="diff-file" title={file}>{file}</strong>
           <span className="muted small">{commit ? t('diff.in.commit', { hash: shortHash(commit) }) : t('diff.in.changes')}</span>
         </div>
-        <div className="row diff-tools" role="group" aria-label={t('diff.tools')}>
+        {tab === 'diff' && <div className="row diff-tools" role="group" aria-label={t('diff.tools')}>
           <button type="button" className="btn sm" data-testid="diff-prev" disabled={starts.length === 0} onClick={() => step(-1)}>{t('diff.prev')}</button>
           <span className="muted small diff-count" data-testid="diff-count" role="status">{starts.length === 0 ? t('diff.nochange') : t('diff.count', { n: at < 0 ? 0 : at + 1, total: starts.length })}</span>
           <button type="button" className="btn sm" data-testid="diff-next" disabled={starts.length === 0} onClick={() => step(1)}>{t('diff.next')}</button>
@@ -83,11 +87,17 @@ export function DiffPanel({ path, ask, commit, file, stamp, onClose }: Props) {
             <button type="button" className="btn sm" data-testid="diff-unified" aria-pressed={mode === 'unified'} onClick={() => choose('unified')}>{t('diff.unified')}</button>
             <button type="button" className="btn sm" data-testid="diff-split" aria-pressed={mode === 'split'} onClick={() => choose('split')}>{t('diff.split')}</button>
           </div>
-        </div>
+        </div>}
       </div>
-      {err && <p className="bad" role="alert" data-testid="ws-diff-error">{t('ws.error', { reason: err })}</p>}
-      {text === null && !err && <p className="muted small" data-testid="ws-diff-loading">{t('ws.diff.loading')}</p>}
-      {parsed && (
+      <div className="seg tabs" role="tablist" aria-label={t('tabs.aria')}>
+        {FILE_TABS.map((x) => <button key={x} type="button" role="tab" className="btn sm" data-testid={`tab-${x}`} aria-selected={tab === x} onClick={() => setTab(x)}>{t(`tabs.${x}`)}</button>)}
+      </div>
+      {tab === 'file' && <FileView path={path} ask={ask} commit={commit} file={file} stamp={stamp} />}
+      {tab === 'blame' && <BlameView path={path} ask={ask} commit={commit} file={file} stamp={stamp} onCommit={onCommit} />}
+      {tab === 'history' && <HistoryView path={path} ask={ask} commit={commit} file={file} stamp={stamp} onCommit={onCommit} />}
+      {tab === 'diff' && err && <p className="bad" role="alert" data-testid="ws-diff-error">{t('ws.error', { reason: err })}</p>}
+      {tab === 'diff' && text === null && !err && <p className="muted small" data-testid="ws-diff-loading">{t('ws.diff.loading')}</p>}
+      {tab === 'diff' && parsed && (
         <div className={`ws-diff diff-body ${mode}`} data-testid="ws-diff" data-mode={mode} ref={box} tabIndex={0} aria-label={t('ws.diff.aria', { file })}>
           {parsed.binary && <p className="muted small" data-testid="diff-binary">{t('diff.binary')}</p>}
           {!parsed.binary && parsed.rows.length === 0 && <p className="muted small" data-testid="diff-empty">{t('ws.diff.empty')}</p>}
