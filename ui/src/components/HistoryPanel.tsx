@@ -33,6 +33,16 @@ export function HistoryPanel({ commits, width, more, selected, onSelect, onMore,
     return () => window.removeEventListener('resize', measure)
   }, [])
 
+  // a commit chosen from outside (a branch or pull request in the left column) is brought into view
+  useEffect(() => {
+    const el = box.current
+    const i = commits.findIndex((c) => c.hash === selected)
+    if (!el || i < 0) return
+    const next = scrollToRow(i, el.scrollTop, el.clientHeight || view)
+    if (next !== el.scrollTop) el.scrollTop = next
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected])
+
   const move = (delta: number) => {
     if (commits.length === 0) return
     const i = commits.findIndex((c) => c.hash === selected)

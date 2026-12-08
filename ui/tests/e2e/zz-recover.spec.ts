@@ -42,6 +42,7 @@ async function open(page: Page, v = view()) {
   for (const api of ['git-undo', 'git-discard', 'git-do', 'git-query']) {
     await page.route(`**/api/${api}`, async (r) => {
       const body = r.request().postDataJSON()
+      if (api === 'git-query' && body.git.op === 'pulls') { await r.fulfill({ json: { pulls: [], note: '' } }); return } // the left column asks on its own
       sent.push({ api, body })
       const next = script[`${api}:${body.git.op ?? ''}`]?.shift() ?? script[api]?.shift()
       await r.fulfill({ json: next ?? { message: 'Done' } })

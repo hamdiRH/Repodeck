@@ -922,6 +922,8 @@ func query(repo string, q gitRequest) (map[string]any, error) {
 		res = map[string]any{"conflict": c}
 	case "report":
 		res = map[string]any{"report": report(repo, q.Body)}
+	case "pulls":
+		res = pullList(repo)
 	default:
 		err = errors.New("unknown action")
 	}

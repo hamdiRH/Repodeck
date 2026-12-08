@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { actionsFor, filterRefs, nameProblem, parseBranchAnswer, stashBlocker, type Act } from '../branches'
 import type { Problem, Ref, WorkView } from '../workspace'
+import { canSwitch, filterPulls, isShown, jumpTarget, loadOpen, pullTarget, saveOpen, toggleOpen, type Pull, type SectionId } from '../sections'
+import { usePulls } from '../usePulls'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
-type Props = { view: WorkView; path: string; ask: Ask; onChanged: () => void }
+type Props = { view: WorkView; path: string; ask: Ask; onChanged: () => void; onJump: (hash: string) => void }
 type Dlg =
   | { kind: 'create'; from: Ref | null }
   | { kind: 'rename'; ref: Ref }
@@ -15,14 +17,19 @@ type Status = { tone: 'good' | 'warn' | 'bad'; text: string; problem: Problem | 
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** The left column of the workspace: find, switch, create, rename, delete, merge and rebase branches, and use stashes. */
-export function BranchPanel({ view, path, ask, onChanged }: Props) {
+export function BranchPanel({ view, path, ask, onChanged, onJump }: Props) {
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState('')
   const [dlg, setDlg] = useState<Dlg | null>(null)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<Status | null>(null)
+  const [open, setOpen] = useState(loadOpen)
+  const [far, setFar] = useState('')
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+  const fold = (id: SectionId) => setOpen((o) => { const next = toggleOpen(o, id); saveOpen(next); return next })
+  const pulls = usePulls(path, isShown(open, 'pulls', filter), `${view.branch}|${view.head}`, ask)
+  const pullRows = filterPulls(pulls.data?.pulls ?? [], filter)
 
   const local = filterRefs(view.refs.filter((r) => r.kind === 'local'), filter)
   const remote = filterRefs(view.refs.filter((r) => r.kind === 'remote' && !r.name.endsWith('/HEAD')), filter)
@@ -60,9 +67,26 @@ export function BranchPanel({ view, path, ask, onChanged }: Props) {
     else setDlg({ kind: id, ref })
   }
 
+  const jump = (hash: string, name: string) => {
+    if (hash !== '') { setFar(''); onJump(hash) } else setFar(name)
+  }
+  const choose = (r: Ref) => {
+    const on = selected !== r.full
+    setSelected(on ? r.full : '')
+    if (on) jump(jumpTarget(r, view.commits), r.name)
+  }
+  const openPull = async (p: Pull) => {
+    try {
+      await ask('open', { path, app: 'pull', url: p.url })
+    } catch (e) {
+      setStatus({ tone: 'bad', text: t('pulls.open.failed', { reason: reason(e) }), problem: null })
+    }
+  }
+
   const row = (r: Ref, testid: string) => (
     <li key={r.full} className={selected === r.full ? 'on' : r.current ? 'cur' : ''} data-testid={testid} data-current={r.current}>
-      <button type="button" className="ws-file" data-testid="ws-ref-pick" aria-pressed={selected === r.full} disabled={busy} onClick={() => setSelected(selected === r.full ? '' : r.full)}>
+      <button type="button" className="ws-file" data-testid="ws-ref-pick" aria-pressed={selected === r.full} disabled={busy} title={t('sec.switch.hint')} onClick={() => choose(r)}
+        onDoubleClick={() => { if (canSwitch(r, view.operation)) void quick('checkout', r.full) }}>
         <span className="mono grow">{r.name}</span>
         {r.current && <span className="pill ok small" data-testid="ws-head-mark">{t('ws.head')}</span>}
         {r.track && <span className="muted small">{r.track}</span>}
@@ -81,12 +105,38 @@ export function BranchPanel({ view, path, ask, onChanged }: Props) {
           {status.problem && <ProblemText p={status.problem} />}
         </div>
       )}
-      <div className="lbl">{t('ws.branches.local', { n: local.length })}</div>
-      <ul className="ws-list" data-testid="ws-local">{local.map((r) => row(r, 'ws-ref'))}</ul>
-      {remote.length > 0 && <div className="lbl">{t('ws.branches.remote', { n: remote.length })}</div>}
-      <ul className="ws-list" data-testid="ws-remote">{remote.map((r) => row(r, 'ws-remote-ref'))}</ul>
-      {tags.length > 0 && <div className="lbl">{t('ws.branches.tags', { n: tags.length })}</div>}
-      <ul className="ws-list" data-testid="ws-tags">{tags.map((r) => row(r, 'ws-tag-ref'))}</ul>
+      <Section id="local" title={t('ws.branches.local', { n: local.length })} open={isShown(open, 'local', filter)} onFold={fold}>
+        <ul className="ws-list" data-testid="ws-local">{local.map((r) => row(r, 'ws-ref'))}</ul>
+      </Section>
+      {remote.length > 0 && (
+        <Section id="remote" title={t('ws.branches.remote', { n: remote.length })} open={isShown(open, 'remote', filter)} onFold={fold}>
+          <ul className="ws-list" data-testid="ws-remote">{remote.map((r) => row(r, 'ws-remote-ref'))}</ul>
+        </Section>
+      )}
+      <Section id="pulls" title={t('ws.branches.pulls', { n: pullRows.length })} open={isShown(open, 'pulls', filter)} onFold={fold}
+        extra={<button type="button" className="btn small" data-testid="pulls-reload" disabled={pulls.loading} aria-label={t('pulls.reload.aria')} onClick={() => void pulls.reload()}>{t('pulls.reload')}</button>}>
+        {pulls.loading && pulls.data === null && <small className="muted" role="status" data-testid="pulls-loading">{t('pulls.loading')}</small>}
+        {pulls.data && pulls.data.note !== '' && <small className="muted" role="status" data-testid="pulls-note">{t(`pulls.note.${pulls.data.note}`)}</small>}
+        {pulls.data && pulls.data.note === '' && pullRows.length === 0 && filter.trim() === '' && <small className="muted" data-testid="pulls-none">{t('pulls.none')}</small>}
+        <ul className="ws-list" data-testid="ws-pulls">
+          {pullRows.map((p) => (
+            <li key={p.number} data-testid="ws-pull">
+              <button type="button" className="ws-file" data-testid="ws-pull-pick" title={t('pulls.by', { author: p.author, branch: p.branch })}
+                onClick={() => jump(pullTarget(p, view.refs, view.commits), p.branch)} onDoubleClick={() => void openPull(p)}>
+                <span className="muted small">{`#${p.number}`}</span>
+                <span className="grow ws-pull-title">{p.title}</span>
+                {p.draft && <span className="pill small" data-testid="ws-pull-draft">{t('pulls.draft')}</span>}
+              </button>
+              <button type="button" className="btn small" data-testid="pull-open" aria-label={t('pulls.open.aria', { n: p.number })} onClick={() => void openPull(p)}>{t('pulls.open')}</button>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      {tags.length > 0 && (
+        <Section id="tags" title={t('ws.branches.tags', { n: tags.length })} open={isShown(open, 'tags', filter)} onFold={fold}>
+          <ul className="ws-list" data-testid="ws-tags">{tags.map((r) => row(r, 'ws-tag-ref'))}</ul>
+        </Section>
+      )}
       {filter.trim() !== '' && local.length + remote.length + tags.length === 0 && <small className="muted" data-testid="branch-nomatch">{t('branch.nomatch')}</small>}
 
       {chosen && (
@@ -101,20 +151,41 @@ export function BranchPanel({ view, path, ask, onChanged }: Props) {
         </div>
       )}
 
-      <div className="lbl">{t('ws.branches.stashes', { n: view.stashes.length })}</div>
-      <ul className="ws-list" data-testid="ws-stashes">
-        {view.stashes.map((s) => (
-          <li key={s.hash || s.ref} data-testid="ws-stash">
-            <span className="mono small grow" title={`${s.ref}: ${s.message}`}>{`${s.ref}: ${s.message}`}</span>
-            <button type="button" className="btn" data-testid="stash-pop" disabled={busy || view.operation !== ''} aria-label={t('branch.stash.pop.aria', { ref: s.ref })} onClick={() => void quick('stash-pop', s.hash)}>{t('branch.stash.pop')}</button>
-          </li>
-        ))}
-      </ul>
+      <Section id="stashes" title={t('ws.branches.stashes', { n: view.stashes.length })} open={isShown(open, 'stashes', filter)} onFold={fold}>
+        <ul className="ws-list" data-testid="ws-stashes">
+          {view.stashes.map((s) => (
+            <li key={s.hash || s.ref} data-testid="ws-stash">
+              <span className="mono small grow" title={`${s.ref}: ${s.message}`}>{`${s.ref}: ${s.message}`}</span>
+              <button type="button" className="btn" data-testid="stash-pop" disabled={busy || view.operation !== ''} aria-label={t('branch.stash.pop.aria', { ref: s.ref })} onClick={() => void quick('stash-pop', s.hash)}>{t('branch.stash.pop')}</button>
+            </li>
+          ))}
+        </ul>
+      </Section>
       <button type="button" className="btn" data-testid="stash-go" disabled={busy || stop !== ''} onClick={() => void quick('stash', '')}>{t('branch.stash.go')}</button>
       {stop !== '' && <small className="muted" data-testid="stash-why">{t(stop)}</small>}
 
+      {/* at the end, so showing it never moves the rows above (a double click needs them to stay still) */}
+      {far !== '' && <small className="muted ws-far" role="status" data-testid="jump-far">{t('sec.jump.far', { name: far })}</small>}
       {dlg && <BranchDialog dlg={dlg} view={view} localNames={localNames} busy={busy} send={send} onForce={(ref, problem) => setDlg({ kind: 'force', ref, problem })} onClose={() => setDlg(null)} />}
     </aside>
+  )
+}
+
+type SectionProps = { id: SectionId; title: string; open: boolean; onFold: (id: SectionId) => void; extra?: ReactNode; children: ReactNode }
+
+/** One folding part of the left column: a header with a count that opens and closes it. */
+function Section({ id, title, open, onFold, extra, children }: SectionProps) {
+  return (
+    <div className="ws-sec" data-testid={`sec-${id}`} data-open={open}>
+      <div className="ws-sec-bar">
+        <button type="button" className="lbl ws-sec-head" data-testid={`sec-${id}-fold`} aria-expanded={open} aria-controls={`sec-body-${id}`} aria-label={t('sec.fold', { name: title })} onClick={() => onFold(id)}>
+          <svg className="ws-chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 7 5 3 8.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <span>{title}</span>
+        </button>
+        {open && extra}
+      </div>
+      {open && <div id={`sec-body-${id}`} className="ws-sec-body">{children}</div>}
+    </div>
   )
 }
 

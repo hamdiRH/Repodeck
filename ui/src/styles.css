@@ -152,6 +152,14 @@ button { font: inherit; color: inherit; }
 .ws-list li .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ws-list .code { width: 14px; font-weight: 600; font-size: 12px; flex: none; }
 .ws-list .code.warn { color: var(--warning); } .ws-list .code.ok { color: var(--success); } .ws-list .code.bad { color: var(--danger); } .ws-list .code.muted { color: var(--muted); }
+.ws-sec-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ws-sec-head { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; background: transparent; border: 0; cursor: pointer; text-align: left; font-family: inherit; }
+.ws-sec-head:hover { color: var(--text); }
+.ws-far { position: sticky; bottom: 0; background: var(--surface); padding: 6px 4px; }
+.ws-chev { flex: none; transition: transform var(--motion-1); }
+.ws-sec-head[aria-expanded="true"] .ws-chev { transform: rotate(90deg); }
+.ws-sec-body { display: flex; flex-direction: column; gap: 2px; }
+.ws-pull-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lbl { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 10px 4px 2px; }
 .ws-cols, .ws-commit-btn { display: grid; grid-template-columns: 190px 112px minmax(0, 1fr) 96px 64px; gap: 10px; align-items: center; padding: 0 8px; }
 .ws-cols { padding-bottom: 8px; margin-right: 12px; }
