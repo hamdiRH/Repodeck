@@ -200,6 +200,14 @@ button { font: inherit; color: inherit; }
 .dr.dl { padding: 0; }
 .dr.now { outline: 2px solid var(--link); outline-offset: -2px; }
 .dr .dt.span { grid-column: 1 / -1; }
+.tabs { align-self: flex-start; }
+.tabs .btn[aria-selected="true"] { background: var(--surface-2); border-color: var(--border-strong); font-weight: 600; }
+.fr { display: grid; grid-template-columns: 44px minmax(0, 1fr); }
+.br { display: grid; grid-template-columns: 260px 44px minmax(0, 1fr); }
+.br.first { border-top: 1px solid var(--border); }
+.bm { padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.link-btn { background: transparent; border: 0; padding: 0; color: var(--link); font: inherit; cursor: pointer; display: inline-flex; gap: 6px; max-width: 100%; overflow: hidden; }
+.link-btn:hover { text-decoration: underline; }
 .dl { display: block; padding: 0 10px; white-space: pre; }
 .dl.add { background: var(--success-bg); color: var(--success); }
 .dl.del { background: var(--danger-bg); color: var(--danger); }

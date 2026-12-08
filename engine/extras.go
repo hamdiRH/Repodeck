@@ -924,6 +924,19 @@ func query(repo string, q gitRequest) (map[string]any, error) {
 		res = map[string]any{"report": report(repo, q.Body)}
 	case "pulls":
 		res = pullList(repo)
+	case "file-text":
+		var f FileText
+		f, err = fileText(repo, q.Hash, q.File)
+		res = map[string]any{"file": f}
+	case "blame":
+		var list []BlameLine
+		var cut bool
+		list, cut, err = blame(repo, q.Hash, q.File)
+		res = map[string]any{"blame": list, "cut": cut}
+	case "file-log":
+		var list []FileCommit
+		list, err = fileLog(repo, q.Hash, q.File)
+		res = map[string]any{"log": list}
 	default:
 		err = errors.New("unknown action")
 	}
