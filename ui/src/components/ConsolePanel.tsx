@@ -6,8 +6,11 @@ import type { useConsole } from '../useConsole'
 type Con = ReturnType<typeof useConsole>
 
 /** A command line for the project folder (board: Workspace, Console). Repodeck's safety rules do not apply to what is typed here. */
-export function ConsolePanel({ con, onClose }: { con: Con; onClose: () => void }) {
-  const [command, setCommand] = useState('')
+export function ConsolePanel({ con, fill, onClose }: { con: Con; fill: { text: string; n: number }; onClose: () => void }) {
+  const [command, setCommand] = useState(fill.text)
+  const filled = useRef(fill.n)
+  // "Open in Console" in the activity log puts a command in the box. It is never run for you.
+  useEffect(() => { if (fill.n !== filled.current) { filled.current = fill.n; setCommand(fill.text); setAt(-1) } }, [fill])
   const [at, setAt] = useState(-1)
   const out = useRef<HTMLPreElement | null>(null)
   const stick = useRef(true)

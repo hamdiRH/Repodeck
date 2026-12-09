@@ -21,6 +21,7 @@ import { DEFAULTS, LIMITS, columns, dragged, fit, loadSizes, saveSizes, type Siz
 import { Splitter } from './Splitter'
 import { useConsole } from '../useConsole'
 import { ConsolePanel } from './ConsolePanel'
+import { ActivityDrawer } from './ActivityDrawer'
 import { ExtraButtons } from './ExtraButtons'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
@@ -33,10 +34,13 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
   const { loaded, loading, error, refresh, loadMore } = useWorkspace(project ? project.path : '', ask)
   const [showAnyway, setShowAnyway] = useState(false)
   const [notice, setNotice] = useState<NoticeData | null>(null)
-  useEffect(() => { setNotice(null); setShowAnyway(false); setConsoleOpen(false) }, [project?.path])
+  useEffect(() => { setNotice(null); setShowAnyway(false); setConsoleOpen(false); setActivityOpen(false) }, [project?.path])
   useEffect(() => { if (loaded?.kind === 'view' && loaded.view.operation === '') setShowAnyway(false) }, [loaded])
   const current = loaded?.kind === 'view' ? loaded.view : null
   const [consoleOpen, setConsoleOpen] = useState(false)
+  const [activityOpen, setActivityOpen] = useState(false)
+  const [fill, setFill] = useState({ text: '', n: 0 })
+  useEffect(() => { if (!consoleOpen) setFill((f) => (f.text === '' ? f : { text: '', n: f.n })) }, [consoleOpen])
   const con = useConsole(project ? project.path : '', consoleOpen, ask, () => void refresh())
   const sync = useSync(project ? project.path : '', current, ask, () => void refresh())
 
@@ -44,7 +48,7 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
     <section className="page" aria-labelledby="page-title">
       <PageHead item={item}>
         {project && current && <ToolButtons view={current} path={project.path} ask={ask} onChanged={() => void refresh()} onNotice={setNotice} />}
-        {project && current && <ExtraButtons view={current} path={project.path} ask={ask} consoleOpen={consoleOpen} onConsole={() => setConsoleOpen((o) => !o)} onChanged={() => void refresh()} onNotice={setNotice} />}
+        {project && current && <ExtraButtons view={current} path={project.path} ask={ask} consoleOpen={consoleOpen} onConsole={() => setConsoleOpen((o) => !o)} activityOpen={activityOpen} onActivity={() => setActivityOpen((o) => !o)} onChanged={() => void refresh()} onNotice={setNotice} />}
         {project && current && <SyncButtons view={current} sync={sync} />}
         {project && <button type="button" className="btn" data-testid="ws-refresh" disabled={loading} onClick={() => void refresh()}>{loading ? t('ws.refreshing') : t('ws.refresh')}</button>}
       </PageHead>
@@ -54,7 +58,7 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
         <>
           <Header project={project} state={state} view={loaded?.kind === 'view' ? loaded.view : null} />
           <SyncNotice view={current} sync={sync} />
-          {consoleOpen && <ConsolePanel con={con} onClose={() => setConsoleOpen(false)} />}
+          {consoleOpen && <ConsolePanel con={con} fill={fill} onClose={() => setConsoleOpen(false)} />}
           <NoticeCard notice={notice} onClose={() => setNotice(null)} />
           {error && <p className="bad" role="alert" data-testid="ws-error">{t('ws.error', { reason: error })}</p>}
           {loaded?.kind === 'problem' && (
@@ -66,6 +70,7 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
           )}
           {loaded?.kind === 'view' && isConflictOp(loaded.view.operation) && !showAnyway && <ConflictsScreen view={loaded.view} path={project.path} ask={ask} onChanged={() => void refresh()} onNotice={setNotice} onShowWorkspace={() => setShowAnyway(true)} />}
           {loaded?.kind === 'view' && (!isConflictOp(loaded.view.operation) || showAnyway) && <Panels view={loaded.view} path={project.path} github={project.github} ask={ask} loading={loading} onMore={loadMore} onChanged={() => void refresh()} onNotice={setNotice} />}
+          {activityOpen && <ActivityDrawer path={project.path} ask={ask} onClose={() => setActivityOpen(false)} onConsole={(command) => { setFill((f) => ({ text: command, n: f.n + 1 })); setConsoleOpen(true) }} />}
           {!loaded && !error && <div className="card" role="status" data-testid="ws-loading"><p className="muted">{t('ws.loading')}</p></div>}
         </>
       )}
