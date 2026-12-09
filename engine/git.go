@@ -33,11 +33,19 @@ func gitIn(repo string, timeout time.Duration, stdin string, args ...string) (st
 	// LANGUAGE keeps messages in English so that they can be recognised.
 	c.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_MERGE_AUTOEDIT=no", "LANGUAGE=en")
 	c.Stdin = strings.NewReader(stdin)
-	var out, errOut bytes.Buffer
+	var out, errOut lockedBuf
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = 2 * time.Second
 	hide(c)
+	var act *Activity
+	logged := len(args) > 0 && args[0] != "--no-optional-locks"
+	if logged {
+		act = activityFor(repo).begin(args, cancel, &out, &errOut)
+	}
 	err := c.Run()
+	if logged {
+		activityFor(repo).finish(act, err, errors.Is(ctx.Err(), context.DeadlineExceeded), timeout)
+	}
 	if err != nil {
 		msg := strings.TrimSpace(errOut.String() + "\n" + out.String())
 		if msg == "" {
@@ -714,6 +722,7 @@ type gitRequest struct {
 	Confirmed bool   `json:"confirmed"` // the user accepted a warning
 	Command   string `json:"command"`
 	Lines     []int  `json:"lines"` // numbers of the lines chosen inside a hunk
+	Entry     int    `json:"entry"` // one command of the activity log
 }
 
 // isRepoRoot stops git from silently using a parent repository.

@@ -924,6 +924,20 @@ func query(repo string, q gitRequest) (map[string]any, error) {
 		res = map[string]any{"report": report(repo, q.Body)}
 	case "pulls":
 		res = pullList(repo)
+	case "activity":
+		res = map[string]any{"activity": activityList(repo)}
+	case "activity-output":
+		var text string
+		text, err = activityOutputOf(repo, q.Entry)
+		res = map[string]any{"output": text}
+	case "activity-log":
+		res = map[string]any{"text": activityText(repo)}
+	case "activity-stop":
+		err = activityStop(repo, q.Entry)
+		res = map[string]any{}
+	case "activity-clear":
+		activityClear(repo)
+		res = map[string]any{}
 	case "file-text":
 		var f FileText
 		f, err = fileText(repo, q.Hash, q.File)

@@ -6,10 +6,10 @@ import type { NoticeData } from './Notice'
 import { PatchDialog } from './PatchDialog'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
-type Props = { view: WorkView; path: string; ask: Ask; consoleOpen: boolean; onConsole: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }
+type Props = { view: WorkView; path: string; ask: Ask; consoleOpen: boolean; onConsole: () => void; activityOpen: boolean; onActivity: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }
 
 /** Pull request, Apply patch and Console in the header of the Workspace board. */
-export function ExtraButtons({ view, path, ask, consoleOpen, onConsole, onChanged, onNotice }: Props) {
+export function ExtraButtons({ view, path, ask, consoleOpen, onConsole, activityOpen, onActivity, onChanged, onNotice }: Props) {
   const [patch, setPatch] = useState(false)
   const pr = prBlocker(view)
   const ap = patchBlocker(view)
@@ -28,6 +28,7 @@ export function ExtraButtons({ view, path, ask, consoleOpen, onConsole, onChange
       <button type="button" className="btn" data-testid="pr-btn" disabled={pr !== ''} title={pr !== '' ? t(pr) : t('pr.hint')} onClick={() => void openPr()}>{t('pr.button')}</button>
       <button type="button" className="btn" data-testid="patch-btn" disabled={ap !== ''} title={ap !== '' ? t(ap) : t('patch.hint')} onClick={() => setPatch(true)}>{t('patch.button')}</button>
       <button type="button" className="btn" data-testid="console-btn" aria-pressed={consoleOpen} onClick={onConsole}>{t('console.button')}</button>
+      <button type="button" className="btn" data-testid="activity-btn" aria-pressed={activityOpen} onClick={onActivity}>{t('activity.button')}</button>
       {patch && <PatchDialog view={view} path={path} ask={ask} onChanged={onChanged} onNotice={onNotice} onClose={() => setPatch(false)} />}
     </>
   )
