@@ -104,3 +104,16 @@ func ownPullURL(repo, link string) (string, error) {
 	}
 	return link, nil
 }
+
+// commitURL is the page of one commit of this project's own GitHub repository.
+func commitURL(repo, hash string) (string, error) {
+	r, ok := describe(repo)
+	if !ok || !hashRe.MatchString(hash) {
+		return "", errors.New("not a commit of this project")
+	}
+	slug, _, err := repoPath(r.GitHub)
+	if err != nil {
+		return "", errors.New("this project has no GitHub remote")
+	}
+	return "https://github.com/" + slug + "/commit/" + hash, nil
+}

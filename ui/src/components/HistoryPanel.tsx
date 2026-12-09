@@ -5,7 +5,7 @@ import { LabelChip } from './LabelChip'
 import { t, tn } from '../i18n'
 import { ago, shortHash, type Commit } from '../workspace'
 
-type Props = { commits: Commit[]; width: number; more: boolean; selected: string; onSelect: (hash: string) => void; onMore: () => void; loading: boolean; head: string }
+type Props = { commits: Commit[]; width: number; more: boolean; selected: string; onSelect: (hash: string) => void; onMenu: (c: Commit, x: number, y: number) => void; onMore: () => void; loading: boolean; head: string }
 
 export const when = (iso: string, now: number): string => {
   const a = ago(iso, now)
@@ -15,7 +15,7 @@ export const when = (iso: string, now: number): string => {
 }
 
 /** The history with its graph. Only the rows on screen are built, so ten thousand commits scroll smoothly. */
-export function HistoryPanel({ commits, width, more, selected, onSelect, onMore, loading, head }: Props) {
+export function HistoryPanel({ commits, width, more, selected, onSelect, onMenu, onMore, loading, head }: Props) {
   const box = useRef<HTMLDivElement | null>(null)
   const [top, setTop] = useState(0)
   const [view, setView] = useState(600)
@@ -78,7 +78,7 @@ export function HistoryPanel({ commits, width, more, selected, onSelect, onMore,
             const on = c.hash === selected
             return (
               <li key={c.hash} className={on ? 'ws-commit on' : 'ws-commit'} data-testid="ws-commit" data-hash={c.hash} data-index={i} style={{ position: 'absolute', top: i * ROW, left: 0, right: 0, height: ROW }}>
-                <button type="button" className="ws-commit-btn" style={{ gridTemplateColumns: cols }} aria-pressed={on} onClick={() => onSelect(c.hash)}>
+                <button type="button" className="ws-commit-btn" style={{ gridTemplateColumns: cols }} aria-pressed={on} onClick={() => onSelect(c.hash)} onContextMenu={(e: { preventDefault: () => void; clientX: number; clientY: number; currentTarget: { getBoundingClientRect: () => { left: number; top: number; height: number } } }) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); onMenu(c, e.clientX > 0 || e.clientY > 0 ? e.clientX : r.left + 40, e.clientX > 0 || e.clientY > 0 ? e.clientY : r.top + r.height) }}>
                   <span className="ws-labels" data-testid="ws-labels">{labels.map((x) => <LabelChip key={`${x.kind}:${x.name}`} label={x} />)}</span>
                   <svg className="ws-lane" width={gw} height={ROW} viewBox={`0 0 ${gw} ${ROW}`} aria-hidden="true">
                     {rowSegments(c.lines, width).map((s, n) => <path key={n} d={s.d} fill="none" stroke={s.color} strokeWidth="2.5" strokeLinecap="round" />)}
