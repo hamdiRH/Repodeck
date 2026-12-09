@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { NavItem } from '../nav'
 import type { AppState, Project } from '../api/state'
 import { accountLabelOf } from '../projects'
@@ -9,6 +9,7 @@ import { BranchPanel } from './BranchPanel'
 import { DetailPanel } from './DetailPanel'
 import { DiffPanel } from './DiffPanel'
 import { HistoryPanel } from './HistoryPanel'
+import { CommitMenu, type MenuState } from './CommitMenu'
 import { PageHead } from './Page'
 import { SyncButtons, SyncNotice } from './SyncBar'
 import { ToolButtons } from './ToolButtons'
@@ -115,6 +116,8 @@ function Header({ project, state, view }: { project: Project; state: AppState; v
 function Panels({ view, path, github, ask, loading, onMore, onChanged, onNotice }: { view: WorkView; path: string; github: string; ask: Ask; loading: boolean; onMore: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }) {
   const [selected, setSelectedRaw] = useState('')
   const [file, setFile] = useState('')
+  const [menu, setMenu] = useState<MenuState | null>(null)
+  const closeMenu = useCallback(() => setMenu(null), [])
   // choosing another commit closes the file that was open
   const setSelected = (hash: string) => { setSelectedRaw(hash); setFile('') }
   // a commit that is no longer in the list (after a refresh) is forgotten
@@ -143,8 +146,9 @@ function Panels({ view, path, github, ask, loading, onMore, onChanged, onNotice 
     <div className="ws-grid" data-testid="ws-panels" ref={grid} style={{ gridTemplateColumns: columns(fitted) }}>
       <BranchPanel view={view} path={path} ask={ask} onChanged={onChanged} onJump={setSelected} />
       <Splitter side="left" label="panels.left" value={fitted.left} min={LIMITS.left.min} max={LIMITS.left.max} onStart={() => { start.current = fitted.left }} onDrag={(d) => move('left', start.current, d)} onKey={(d) => move('left', fitted.left, d)} onReset={() => reset('left')} />
-      {file !== '' ? <DiffPanel path={path} ask={ask} commit={stillThere ? selected : ''} file={file} stamp={stillThere ? '' : `${view.head}|${view.changes.map((c) => c.path + c.code).join(',')}`} onClose={() => setFile('')} onCommit={setSelected} view={view} canRevert={!stillThere && view.operation === '' && view.changes.some((c) => c.path === file && c.code === 'M')} onChanged={onChanged} onNotice={onNotice} /> : <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMore={onMore} loading={loading} head={view.head} />}
+      {file !== '' ? <DiffPanel path={path} ask={ask} commit={stillThere ? selected : ''} file={file} stamp={stillThere ? '' : `${view.head}|${view.changes.map((c) => c.path + c.code).join(',')}`} onClose={() => setFile('')} onCommit={setSelected} view={view} canRevert={!stillThere && view.operation === '' && view.changes.some((c) => c.path === file && c.code === 'M')} onChanged={onChanged} onNotice={onNotice} /> : <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMenu={(c, x, y) => { setSelected(c.hash); setMenu({ commit: c, x, y }) }} onMore={onMore} loading={loading} head={view.head} />}
       <Splitter side="right" label="panels.right" value={fitted.right} min={LIMITS.right.min} max={LIMITS.right.max} onStart={() => { start.current = fitted.right }} onDrag={(d) => move('right', start.current, d)} onKey={(d) => move('right', fitted.right, -d)} onReset={() => reset('right')} />
+      <CommitMenu menu={menu} view={view} path={path} github={github} ask={ask} onClose={closeMenu} onChanged={onChanged} onNotice={onNotice} />
       <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} view={view} file={file} github={github} onOpen={setFile} onSelect={setSelected} onBack={() => setSelected('')} onChanged={onChanged} onNotice={onNotice} />
     </div>
   )

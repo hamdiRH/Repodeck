@@ -442,6 +442,12 @@ func slow(name string, q request) (map[string]any, error) {
 				return nil, err
 			}
 			target = link
+		case "commit":
+			link, err := commitURL(q.Path, q.ID)
+			if err != nil {
+				return nil, err
+			}
+			target = link
 		case "pull":
 			link, err := ownPullURL(q.Path, q.URL)
 			if err != nil {

@@ -66,3 +66,21 @@ func TestOwnPullURL(t *testing.T) {
 		}
 	}
 }
+
+func TestCommitURL(t *testing.T) {
+	home := gitEnv(t)
+	r := newRepo(t, filepath.Join(home, "r"), "f")
+	if _, err := commitURL(r, head(t, r)); err == nil {
+		t.Fatal("a project without a GitHub remote must not give a link")
+	}
+	mustGit(t, "-C", r, "remote", "add", "origin", "https://github.com/me/one.git")
+	h := head(t, r)
+	if l, err := commitURL(r, h); err != nil || l != "https://github.com/me/one/commit/"+h {
+		t.Fatal(l, err)
+	}
+	for _, bad := range []string{"", "HEAD", "main", h[:10], h + "/../x", "--all"} {
+		if _, err := commitURL(r, bad); err == nil {
+			t.Fatal("made a link for", bad)
+		}
+	}
+}
