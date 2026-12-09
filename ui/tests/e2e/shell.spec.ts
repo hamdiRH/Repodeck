@@ -57,8 +57,8 @@ test('sidebar navigation changes the page and marks the current item', async ({ 
     await page.getByRole('button', { name: label }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(label)
     await expect(page.getByRole('button', { name: label })).toHaveAttribute('aria-current', 'page')
-    // Accounts and Projects are real screens now, so they have no "Planned" pill
-    if (label === 'Accounts' || label === 'Projects') await expect(page.getByTestId('planned')).toHaveCount(0)
+    // Accounts, Projects and Git workspace are real screens now, so they have no "Planned" pill
+    if (label === 'Accounts' || label === 'Projects' || label === 'Git workspace') await expect(page.getByTestId('planned')).toHaveCount(0)
     else await expect(page.getByTestId('planned')).toContainText(sprint)
   }
   await expect(page.getByRole('button', { name: 'Dashboard' })).not.toHaveAttribute('aria-current', 'page')
@@ -126,4 +126,43 @@ test('the title bar is a drag region but the buttons are not', async ({ page }) 
   const has = (sel: string) => page.locator(sel).evaluate((el) => el.hasAttribute('data-tauri-drag-region'))
   expect(await has('header.titlebar')).toBe(true)
   expect(await has('[data-testid="win-close"]')).toBe(false)
+})
+
+test('the menu closes to icons, keeps working, and the choice is remembered', async ({ page }) => {
+  const side = page.getByTestId('sidebar')
+  await expect(side).toHaveAttribute('data-side', 'open')
+  await expect(page.getByTestId('sidebar-toggle')).toHaveAttribute('aria-label', 'Close the menu')
+  const wide = (await side.boundingBox())!.width
+  await page.getByTestId('sidebar-toggle').click()
+  await expect(side).toHaveAttribute('data-side', 'closed')
+  await expect(page.getByTestId('sidebar-toggle')).toHaveAttribute('aria-label', 'Open the menu')
+  await expect(page.getByTestId('sidebar-toggle')).toHaveAttribute('aria-expanded', 'false')
+  await expect.poll(async () => (await side.boundingBox())!.width).toBeLessThan(wide / 2)
+  // icons still work and keep their names
+  await page.getByRole('button', { name: 'Projects' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Projects')
+  await expect(page.getByRole('button', { name: 'Projects' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('button', { name: 'Projects' })).toHaveAttribute('title', 'Projects')
+  await page.reload()
+  await expect(side).toHaveAttribute('data-side', 'closed')
+  await page.getByTestId('sidebar-toggle').click()
+  await expect(side).toHaveAttribute('data-side', 'open')
+  await expect(page.getByText('Dashboard', { exact: true }).first()).toBeVisible()
+})
+
+test('the theme button is an icon with a name, also when the menu is closed', async ({ page }) => {
+  const btn = page.getByTestId('theme-toggle')
+  await expect(btn).toHaveText('')
+  await expect(btn).toHaveAttribute('title', 'Switch to the light theme')
+  await expect(btn.locator('svg')).toHaveCount(1)
+  await page.getByTestId('sidebar-toggle').click()
+  await btn.click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(btn).toHaveAttribute('title', 'Switch to the dark theme')
+  await expect(btn).toHaveAttribute('aria-checked', 'true')
+})
+
+test('the engine status stays readable for screen readers when the menu is closed', async ({ page }) => {
+  await page.getByTestId('sidebar-toggle').click()
+  await expect(page.getByTestId('engine-status')).toContainText(/engine|connect|check/i)
 })

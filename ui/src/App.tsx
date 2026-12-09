@@ -4,7 +4,9 @@ import { Sidebar } from './components/Sidebar'
 import { Page } from './components/Page'
 import { AccountsPage } from './components/AccountsPage'
 import { ProjectsPage } from './components/ProjectsPage'
+import { WorkspacePage } from './components/WorkspacePage'
 import { NAV, pageFromHash, type PageId } from './nav'
+import { loadSide, saveSide, toggleSide, type SideState } from './sidebar'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './theme'
 import { useEngine } from './useEngine'
 import { useAppState } from './useAppState'
@@ -13,19 +15,28 @@ import { AvatarSource } from './components/Avatar'
 
 export function App() {
   const [theme, setTheme] = useState<Theme>(loadTheme)
-  const [page, setPage] = useState<PageId>(() => pageFromHash(window.location.hash))
+  const [side, setSide] = useState<SideState>(loadSide)
+  const [hash, setHash] = useState(() => window.location.hash)
+  const page = pageFromHash(hash)
   const { status, buildId } = useEngine()
   const data = useAppState(status)
   const { state: update, apply: applyUpdate } = useUpdate(status)
 
   useEffect(() => { applyTheme(theme) }, [theme])
   useEffect(() => {
-    const onHash = () => setPage(pageFromHash(window.location.hash))
+    const onHash = () => setHash(window.location.hash)
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
   const navigate = useCallback((id: PageId) => { window.location.hash = `/${id}` }, [])
+  const toggleSide2 = useCallback(() => {
+    setSide((s) => {
+      const next = toggleSide(s)
+      saveSide(next)
+      return next
+    })
+  }, [])
   const toggleTheme = useCallback(() => {
     setTheme((t) => {
       const next: Theme = t === 'dark' ? 'light' : 'dark'
@@ -42,8 +53,8 @@ export function App() {
     <div className="app">
       <TitleBar buildId={buildId} />
       <div className="body">
-        <Sidebar page={page} onNavigate={navigate} theme={theme} onToggleTheme={toggleTheme} engine={status} update={update} onUpdate={applyUpdate} />
-        <main className="main" data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}>{item.id === 'projects' ? <ProjectsPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} refresh={data.refresh} /> : item.id === 'accounts' ? <AccountsPage item={item} connected={status.kind === 'connected'} state={data.state} error={data.error} ask={data.ask} refresh={data.refresh} /> : <Page item={item} />}</main>
+        <Sidebar side={side} onToggleSide={toggleSide2} page={page} onNavigate={navigate} theme={theme} onToggleTheme={toggleTheme} engine={status} update={update} onUpdate={applyUpdate} />
+        <main className="main" data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}>{item.id === 'projects' ? <ProjectsPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} refresh={data.refresh} /> : item.id === 'workspace' ? <WorkspacePage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} hash={hash} /> : item.id === 'accounts' ? <AccountsPage item={item} connected={status.kind === 'connected'} state={data.state} error={data.error} ask={data.ask} refresh={data.refresh} /> : <Page item={item} />}</main>
       </div>
     </div>
     </AvatarSource.Provider>

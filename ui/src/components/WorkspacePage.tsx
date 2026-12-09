@@ -1,0 +1,165 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { NavItem } from '../nav'
+import type { AppState, Project } from '../api/state'
+import { accountLabelOf } from '../projects'
+import { t } from '../i18n'
+import { pathFromHash, workspaceHash, type WorkView } from '../workspace'
+import { useWorkspace } from '../useWorkspace'
+import { BranchPanel } from './BranchPanel'
+import { DetailPanel } from './DetailPanel'
+import { DiffPanel } from './DiffPanel'
+import { HistoryPanel } from './HistoryPanel'
+import { CommitMenu, type MenuState } from './CommitMenu'
+import type { PartsMap } from '../parts'
+import { PageHead } from './Page'
+import { SyncButtons, SyncNotice } from './SyncBar'
+import { ToolButtons } from './ToolButtons'
+import { ConflictsScreen } from './ConflictsScreen'
+import { isConflictOp } from '../conflicts'
+import { NoticeCard, type NoticeData } from './Notice'
+import { useSync } from '../useSync'
+import { DEFAULTS, LIMITS, columns, dragged, fit, loadSizes, saveSizes, type Sizes } from '../panels'
+import { Splitter } from './Splitter'
+import { useConsole } from '../useConsole'
+import { ConsolePanel } from './ConsolePanel'
+import { ActivityDrawer } from './ActivityDrawer'
+import { ExtraButtons } from './ExtraButtons'
+
+type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
+type Props = { item: NavItem; connected: boolean; state: AppState | null; ask: Ask; hash: string }
+
+/** The Git workspace. Patch 0027 reads and shows a project's branches, history and changes; actions arrive patch by patch. */
+export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
+  const path = pathFromHash(hash)
+  const project = state?.projects.find((p) => p.path === path) ?? null
+  const { loaded, loading, error, refresh, loadMore } = useWorkspace(project ? project.path : '', ask)
+  const [showAnyway, setShowAnyway] = useState(false)
+  const [notice, setNotice] = useState<NoticeData | null>(null)
+  useEffect(() => { setNotice(null); setShowAnyway(false); setConsoleOpen(false); setActivityOpen(false) }, [project?.path])
+  useEffect(() => { if (loaded?.kind === 'view' && loaded.view.operation === '') setShowAnyway(false) }, [loaded])
+  const current = loaded?.kind === 'view' ? loaded.view : null
+  const [consoleOpen, setConsoleOpen] = useState(false)
+  const [activityOpen, setActivityOpen] = useState(false)
+  const [fill, setFill] = useState({ text: '', n: 0 })
+  useEffect(() => { if (!consoleOpen) setFill((f) => (f.text === '' ? f : { text: '', n: f.n })) }, [consoleOpen])
+  const con = useConsole(project ? project.path : '', consoleOpen, ask, () => void refresh())
+  const sync = useSync(project ? project.path : '', current, ask, () => void refresh())
+
+  return (
+    <section className="page" aria-labelledby="page-title">
+      <PageHead item={item}>
+        {project && current && <ToolButtons view={current} path={project.path} ask={ask} onChanged={() => void refresh()} onNotice={setNotice} />}
+        {project && current && <ExtraButtons view={current} path={project.path} ask={ask} consoleOpen={consoleOpen} onConsole={() => setConsoleOpen((o) => !o)} activityOpen={activityOpen} onActivity={() => setActivityOpen((o) => !o)} onChanged={() => void refresh()} onNotice={setNotice} />}
+        {project && current && <SyncButtons view={current} sync={sync} />}
+        {project && <button type="button" className="btn" data-testid="ws-refresh" disabled={loading} onClick={() => void refresh()}>{loading ? t('ws.refreshing') : t('ws.refresh')}</button>}
+      </PageHead>
+      {!connected && <div className="card" data-testid="ws-offline"><p className="muted">{t('ws.offline')}</p></div>}
+      {state && !project && <Picker state={state} missing={path !== ''} />}
+      {state && project && (
+        <>
+          <Header project={project} state={state} view={loaded?.kind === 'view' ? loaded.view : null} />
+          <SyncNotice view={current} sync={sync} />
+          {consoleOpen && <ConsolePanel con={con} fill={fill} onClose={() => setConsoleOpen(false)} />}
+          <NoticeCard notice={notice} onClose={() => setNotice(null)} />
+          {error && <p className="bad" role="alert" data-testid="ws-error">{t('ws.error', { reason: error })}</p>}
+          {loaded?.kind === 'problem' && (
+            <div className="card" role="alert" data-testid="ws-problem">
+              <h2>{loaded.problem.title}</h2>
+              {loaded.problem.help && <p className="muted">{loaded.problem.help}</p>}
+              {loaded.problem.details && <pre className="mono small wrap">{loaded.problem.details}</pre>}
+            </div>
+          )}
+          {loaded?.kind === 'view' && isConflictOp(loaded.view.operation) && !showAnyway && <ConflictsScreen view={loaded.view} path={project.path} ask={ask} onChanged={() => void refresh()} onNotice={setNotice} onShowWorkspace={() => setShowAnyway(true)} />}
+          {loaded?.kind === 'view' && (!isConflictOp(loaded.view.operation) || showAnyway) && <Panels view={loaded.view} path={project.path} github={project.github} ask={ask} loading={loading} onMore={loadMore} onChanged={() => void refresh()} onNotice={setNotice} />}
+          {activityOpen && <ActivityDrawer path={project.path} ask={ask} onClose={() => setActivityOpen(false)} onConsole={(command) => { setFill((f) => ({ text: command, n: f.n + 1 })); setConsoleOpen(true) }} />}
+          {!loaded && !error && <div className="card" role="status" data-testid="ws-loading"><p className="muted">{t('ws.loading')}</p></div>}
+        </>
+      )}
+    </section>
+  )
+}
+
+function Picker({ state, missing }: { state: AppState; missing: boolean }) {
+  const list = useMemo(() => [...state.projects].filter((p) => !p.missing).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })), [state.projects])
+  return (
+    <div className="card" data-testid="ws-picker">
+      <h2>{t('ws.pick.title')}</h2>
+      <p className={missing ? 'bad' : 'muted'} data-testid="ws-pick-hint">{missing ? t('ws.pick.unknown') : t('ws.pick.body')}</p>
+      {list.length === 0 && <p className="muted" data-testid="ws-pick-none">{t('ws.pick.none')}</p>}
+      <ul className="folder-list">
+        {list.map((p) => (
+          <li key={p.path} className="folder-row" data-testid="ws-pick-item">
+            <span><strong>{p.name}</strong> <span className="muted mono small" title={p.path}>{p.github || p.path}</span></span>
+            <a className="btn" href={workspaceHash(p.path)} aria-label={t('ws.open.aria', { name: p.name })}>{t('ws.open')}</a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function Header({ project, state, view }: { project: Project; state: AppState; view: WorkView | null }) {
+  const acct = accountLabelOf(project, state)
+  return (
+    <div className="ws-head" data-testid="ws-head">
+      <div className="row ws-title">
+        <h2 data-testid="ws-name">{project.name}</h2>
+        <span className="muted mono small" data-testid="ws-path">{project.path}</span>
+        {acct.label && <span className="pill info" data-testid="ws-account">{acct.label}</span>}
+      </div>
+      {view && (
+        <div className="row">
+          <span className="chip mono" data-testid="ws-branch">{view.branch || t('ws.detached')}</span>
+          {view.ahead > 0 && <span className="pill ok" data-testid="ws-ahead">{t('ws.ahead', { n: view.ahead })}</span>}
+          {view.behind > 0 && <span className="pill warn" data-testid="ws-behind">{t('ws.behind', { n: view.behind })}</span>}
+          {view.operation && <span className="pill warn" data-testid="ws-operation">{t('ws.operation', { name: view.operation })}</span>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Panels({ view, path, github, ask, loading, onMore, onChanged, onNotice }: { view: WorkView; path: string; github: string; ask: Ask; loading: boolean; onMore: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }) {
+  const [selected, setSelectedRaw] = useState('')
+  const [file, setFile] = useState('')
+  const [menu, setMenu] = useState<MenuState | null>(null)
+  const [parts, setParts] = useState<PartsMap>({})
+  useEffect(() => { setParts({}) }, [path])
+  // a file that is no longer a plain modification cannot be committed in parts
+  useEffect(() => { setParts((m) => { const keep = Object.fromEntries(Object.entries(m).filter(([f]) => view.changes.some((c) => c.path === f && c.code === 'M'))); return Object.keys(keep).length === Object.keys(m).length ? m : keep }) }, [view.changes])
+  const closeMenu = useCallback(() => setMenu(null), [])
+  // choosing another commit closes the file that was open
+  const setSelected = (hash: string) => { setSelectedRaw(hash); setFile('') }
+  // a commit that is no longer in the list (after a refresh) is forgotten
+  const stillThere = selected !== '' && view.commits.some((c) => c.hash === selected)
+  // a file of the working folder that is no longer changed (reverted, committed) has nothing left to show
+  useEffect(() => { if (file !== '' && !(selected !== '' && stillThere) && !view.changes.some((c) => c.path === file)) setFile('') }, [file, selected, stillThere, view.changes])
+  const grid = useRef<HTMLDivElement | null>(null)
+  const start = useRef(0)
+  const [sizes, setSizes] = useState<Sizes>(loadSizes)
+  const [total, setTotal] = useState(1440)
+  useEffect(() => {
+    const el = grid.current
+    if (!el) return
+    const read = () => setTotal(el.getBoundingClientRect().width || 1440)
+    read()
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read)
+    ro?.observe(el)
+    return () => ro?.disconnect()
+  }, [])
+  const fitted = fit(sizes, total)
+  const change = (next: Sizes) => { setSizes(next); saveSizes(next) }
+  const move = (side: 'left' | 'right', from: number, delta: number) => change(dragged(fitted, side, from, delta, total))
+  const reset = (side: 'left' | 'right') => change({ ...fitted, [side]: DEFAULTS[side] })
+  useEffect(() => { if (selected !== '' && !stillThere) setSelected('') }, [selected, stillThere]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="ws-grid" data-testid="ws-panels" ref={grid} style={{ gridTemplateColumns: columns(fitted) }}>
+      <BranchPanel view={view} path={path} ask={ask} onChanged={onChanged} onJump={setSelected} />
+      <Splitter side="left" label="panels.left" value={fitted.left} min={LIMITS.left.min} max={LIMITS.left.max} onStart={() => { start.current = fitted.left }} onDrag={(d) => move('left', start.current, d)} onKey={(d) => move('left', fitted.left, d)} onReset={() => reset('left')} />
+      {file !== '' ? <DiffPanel path={path} ask={ask} commit={stillThere ? selected : ''} file={file} stamp={stillThere ? '' : `${view.head}|${view.changes.map((c) => c.path + c.code).join(',')}`} onClose={() => setFile('')} onCommit={setSelected} view={view} canRevert={!stillThere && view.operation === '' && view.changes.some((c) => c.path === file && c.code === 'M')} parts={parts} onParts={setParts} onChanged={onChanged} onNotice={onNotice} /> : <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMenu={(c, x, y) => { setSelected(c.hash); setMenu({ commit: c, x, y }) }} onMore={onMore} loading={loading} head={view.head} />}
+      <Splitter side="right" label="panels.right" value={fitted.right} min={LIMITS.right.min} max={LIMITS.right.max} onStart={() => { start.current = fitted.right }} onDrag={(d) => move('right', start.current, d)} onKey={(d) => move('right', fitted.right, -d)} onReset={() => reset('right')} />
+      <CommitMenu menu={menu} view={view} path={path} github={github} ask={ask} onClose={closeMenu} onChanged={onChanged} onNotice={onNotice} />
+      <DetailPanel path={path} ask={ask} commit={stillThere ? selected : ''} view={view} file={file} github={github} parts={parts} onParts={setParts} onOpen={setFile} onSelect={setSelected} onBack={() => setSelected('')} onChanged={onChanged} onNotice={onNotice} />
+    </div>
+  )
+}

@@ -22,6 +22,11 @@ const diffLimit = 300_000
 
 // gitIn runs git in a repository and returns stdout exactly. Paths are always taken literally.
 func gitIn(repo string, timeout time.Duration, stdin string, args ...string) (string, error) {
+	return gitInEnv(repo, timeout, stdin, nil, args...)
+}
+
+// gitInEnv is gitIn with more environment variables, for example another index file.
+func gitInEnv(repo string, timeout time.Duration, stdin string, env []string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	base := []string{"-C", repo, "-c", "core.quotepath=false", "-c", "core.fsmonitor=false"}
@@ -31,13 +36,21 @@ func gitIn(repo string, timeout time.Duration, stdin string, args ...string) (st
 	}
 	c := exec.CommandContext(ctx, "git", append(base, args...)...)
 	// LANGUAGE keeps messages in English so that they can be recognised.
-	c.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_MERGE_AUTOEDIT=no", "LANGUAGE=en")
+	c.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_MERGE_AUTOEDIT=no", "LANGUAGE=en"), env...)
 	c.Stdin = strings.NewReader(stdin)
-	var out, errOut bytes.Buffer
+	var out, errOut lockedBuf
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = 2 * time.Second
 	hide(c)
+	var act *Activity
+	logged := len(args) > 0 && args[0] != "--no-optional-locks"
+	if logged {
+		act = activityFor(repo).begin(args, cancel, &out, &errOut)
+	}
 	err := c.Run()
+	if logged {
+		activityFor(repo).finish(act, err, errors.Is(ctx.Err(), context.DeadlineExceeded), timeout)
+	}
 	if err != nil {
 		msg := strings.TrimSpace(errOut.String() + "\n" + out.String())
 		if msg == "" {
@@ -306,27 +319,63 @@ func view(repo string, limit int) (v View, err error) {
 
 var hashRe = regexp.MustCompile(`^[0-9a-f]{40,64}$`)
 
+// Person is someone named in a commit: the author, the committer or a co-author.
+type Person struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
 type CommitInfo struct {
 	Hash    string   `json:"hash"`
-	Author  string   `json:"author"`
+	Author  string   `json:"author"` // "Name <email>", as before
 	Date    string   `json:"date"`
 	Message string   `json:"message"`
 	Files   []Change `json:"files"`
+	// Who and where, for the detail panel.
+	AuthorP       Person   `json:"authorPerson"`
+	Committer     Person   `json:"committer"`
+	CommittedDate string   `json:"committedDate"`
+	Parents       []string `json:"parents"`
+	CoAuthors     []Person `json:"coAuthors"`
+}
+
+var coAuthorRe = regexp.MustCompile(`(?im)^co-authored-by:[ \t]*(.*?)[ \t]*<([^<>\s]+@[^<>\s]+)>[ \t]*$`)
+
+// coAuthors reads the "Co-authored-by" lines of a message. The same person is listed once.
+func coAuthors(message string) []Person {
+	list := []Person{}
+	seen := map[string]bool{}
+	for _, m := range coAuthorRe.FindAllStringSubmatch(message, -1) {
+		key := strings.ToLower(m[2])
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		name := strings.TrimSpace(m[1])
+		if name == "" {
+			name = m[2]
+		}
+		list = append(list, Person{Name: name, Email: m[2]})
+	}
+	return list
 }
 
 func commitInfo(repo, hash string) (info CommitInfo, err error) {
 	if !hashRe.MatchString(hash) {
 		return info, errors.New("unknown commit")
 	}
-	out, err := read(repo, "log", "-1", "--no-show-signature", "--pretty=format:%an <%ae>%x00%aI%x00%B", hash, "--")
+	out, err := read(repo, "log", "-1", "--no-show-signature", "--pretty=format:%an <%ae>%x00%aI%x00%an%x00%ae%x00%cn%x00%ce%x00%cI%x00%P%x00%B", hash, "--")
 	if err != nil {
 		return info, err
 	}
-	f := strings.SplitN(out, "\x00", 3)
-	if len(f) != 3 {
+	f := strings.SplitN(out, "\x00", 9)
+	if len(f) != 9 {
 		return info, errors.New("unknown commit")
 	}
-	info = CommitInfo{Hash: hash, Author: f[0], Date: f[1], Message: strings.TrimSpace(f[2]), Files: []Change{}}
+	msg := strings.TrimSpace(f[8])
+	info = CommitInfo{Hash: hash, Author: f[0], Date: f[1], Message: msg, Files: []Change{},
+		AuthorP: Person{Name: f[2], Email: f[3]}, Committer: Person{Name: f[4], Email: f[5]}, CommittedDate: f[6],
+		Parents: strings.Fields(f[7]), CoAuthors: coAuthors(msg)}
 	// A merge is compared with its first parent: what it brought into the branch.
 	out, err = read(repo, "show", "--format=", "--name-status", "-z", "-M", "--diff-merges=first-parent", hash, "--")
 	if err != nil {
@@ -441,10 +490,10 @@ func lockRepo(repo string) func() {
 
 // commit records exactly the chosen files. Unchosen files stay as they are.
 func commit(repo string, files []string, title, body string) error {
-	return commitFiles(repo, files, title, body, false)
+	return commitFiles(repo, files, title, body, false, nil)
 }
 
-func commitFiles(repo string, files []string, title, body string, amend bool) error {
+func commitFiles(repo string, files []string, title, body string, amend bool, parts []Part) error {
 	title, body = strings.TrimSpace(title), strings.TrimSpace(body)
 	if title == "" || strings.ContainsAny(title, "\r\n") {
 		return errors.New("write a commit title")
@@ -459,6 +508,10 @@ func commitFiles(repo string, files []string, title, body string, amend bool) er
 	}
 	var add, all []string
 	chosen := 0
+	partial, err := checkParts(files, parts, amend, op)
+	if err != nil {
+		return err
+	}
 	exists := func(p string) bool {
 		_, err := os.Lstat(filepath.Join(repo, filepath.FromSlash(p)))
 		return err == nil
@@ -475,6 +528,12 @@ func commitFiles(repo string, files []string, title, body string, amend bool) er
 			return fmt.Errorf("%s was removed from Git but is still on disk. Commit this one from a terminal", c.Path)
 		}
 		chosen++
+		if partial[c.Path] {
+			if c.Code != "M" || c.Orig != "" {
+				return fmt.Errorf("only a file that was already committed and only changed can be committed in parts: %s", c.Path)
+			}
+			continue
+		}
 		all = append(all, c.Path)
 		if c.Code == "R" && c.Orig != "" {
 			if !strings.EqualFold(c.Orig, c.Path) && exists(c.Orig) && !slices.Contains(files, c.Orig) {
@@ -515,6 +574,9 @@ func commitFiles(repo string, files []string, title, body string, amend bool) er
 	}
 	// Lists go through stdin so that many files do not overflow the Windows command line.
 	fromStdin := []string{"--pathspec-from-file=-", "--pathspec-file-nul"}
+	if len(parts) > 0 {
+		return commitWithParts(repo, msg.Name(), all, parts)
+	}
 	if len(add) > 0 {
 		if _, err := gitIn(repo, 5*time.Minute, strings.Join(add, "\x00"), append([]string{"add", "-A"}, fromStdin...)...); err != nil {
 			return err
@@ -677,6 +739,9 @@ type gitRequest struct {
 	Mode      string `json:"mode"`
 	Confirmed bool   `json:"confirmed"` // the user accepted a warning
 	Command   string `json:"command"`
+	Lines     []int  `json:"lines"` // numbers of the lines chosen inside a hunk
+	Entry     int    `json:"entry"` // one command of the activity log
+	Parts     []Part `json:"parts"` // files of which only some changes are committed
 }
 
 // isRepoRoot stops git from silently using a parent repository.
@@ -752,7 +817,7 @@ func gitAction(name, repo string, q gitRequest) (map[string]any, error) {
 			}
 		}
 		amend := q.Op == "amend"
-		if err := commitFiles(repo, q.Files, q.Title, q.Body, amend); err != nil {
+		if err := commitFiles(repo, q.Files, q.Title, q.Body, amend, q.Parts); err != nil {
 			return gitProblem(repo, err), nil
 		}
 		if merging {
