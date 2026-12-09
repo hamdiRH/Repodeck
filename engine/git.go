@@ -22,6 +22,11 @@ const diffLimit = 300_000
 
 // gitIn runs git in a repository and returns stdout exactly. Paths are always taken literally.
 func gitIn(repo string, timeout time.Duration, stdin string, args ...string) (string, error) {
+	return gitInEnv(repo, timeout, stdin, nil, args...)
+}
+
+// gitInEnv is gitIn with more environment variables, for example another index file.
+func gitInEnv(repo string, timeout time.Duration, stdin string, env []string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	base := []string{"-C", repo, "-c", "core.quotepath=false", "-c", "core.fsmonitor=false"}
@@ -31,7 +36,7 @@ func gitIn(repo string, timeout time.Duration, stdin string, args ...string) (st
 	}
 	c := exec.CommandContext(ctx, "git", append(base, args...)...)
 	// LANGUAGE keeps messages in English so that they can be recognised.
-	c.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_MERGE_AUTOEDIT=no", "LANGUAGE=en")
+	c.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_MERGE_AUTOEDIT=no", "LANGUAGE=en"), env...)
 	c.Stdin = strings.NewReader(stdin)
 	var out, errOut lockedBuf
 	c.Stdout, c.Stderr = &out, &errOut
@@ -485,10 +490,10 @@ func lockRepo(repo string) func() {
 
 // commit records exactly the chosen files. Unchosen files stay as they are.
 func commit(repo string, files []string, title, body string) error {
-	return commitFiles(repo, files, title, body, false)
+	return commitFiles(repo, files, title, body, false, nil)
 }
 
-func commitFiles(repo string, files []string, title, body string, amend bool) error {
+func commitFiles(repo string, files []string, title, body string, amend bool, parts []Part) error {
 	title, body = strings.TrimSpace(title), strings.TrimSpace(body)
 	if title == "" || strings.ContainsAny(title, "\r\n") {
 		return errors.New("write a commit title")
@@ -503,6 +508,10 @@ func commitFiles(repo string, files []string, title, body string, amend bool) er
 	}
 	var add, all []string
 	chosen := 0
+	partial, err := checkParts(files, parts, amend, op)
+	if err != nil {
+		return err
+	}
 	exists := func(p string) bool {
 		_, err := os.Lstat(filepath.Join(repo, filepath.FromSlash(p)))
 		return err == nil
@@ -519,6 +528,12 @@ func commitFiles(repo string, files []string, title, body string, amend bool) er
 			return fmt.Errorf("%s was removed from Git but is still on disk. Commit this one from a terminal", c.Path)
 		}
 		chosen++
+		if partial[c.Path] {
+			if c.Code != "M" || c.Orig != "" {
+				return fmt.Errorf("only a file that was already committed and only changed can be committed in parts: %s", c.Path)
+			}
+			continue
+		}
 		all = append(all, c.Path)
 		if c.Code == "R" && c.Orig != "" {
 			if !strings.EqualFold(c.Orig, c.Path) && exists(c.Orig) && !slices.Contains(files, c.Orig) {
@@ -559,6 +574,9 @@ func commitFiles(repo string, files []string, title, body string, amend bool) er
 	}
 	// Lists go through stdin so that many files do not overflow the Windows command line.
 	fromStdin := []string{"--pathspec-from-file=-", "--pathspec-file-nul"}
+	if len(parts) > 0 {
+		return commitWithParts(repo, msg.Name(), all, parts)
+	}
 	if len(add) > 0 {
 		if _, err := gitIn(repo, 5*time.Minute, strings.Join(add, "\x00"), append([]string{"add", "-A"}, fromStdin...)...); err != nil {
 			return err
@@ -723,6 +741,7 @@ type gitRequest struct {
 	Command   string `json:"command"`
 	Lines     []int  `json:"lines"` // numbers of the lines chosen inside a hunk
 	Entry     int    `json:"entry"` // one command of the activity log
+	Parts     []Part `json:"parts"` // files of which only some changes are committed
 }
 
 // isRepoRoot stops git from silently using a parent repository.
@@ -798,7 +817,7 @@ func gitAction(name, repo string, q gitRequest) (map[string]any, error) {
 			}
 		}
 		amend := q.Op == "amend"
-		if err := commitFiles(repo, q.Files, q.Title, q.Body, amend); err != nil {
+		if err := commitFiles(repo, q.Files, q.Title, q.Body, amend, q.Parts); err != nil {
 			return gitProblem(repo, err), nil
 		}
 		if merging {

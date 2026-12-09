@@ -302,3 +302,8 @@ textarea.ws-input { height: 78px; padding: 8px 12px; resize: none; }
 .activity-status.bad { color: var(--danger); }
 .activity-status.muted { color: var(--muted); }
 .activity .ok { color: var(--success); }
+
+/* committing only a part of a file (S5-14d) */
+.ws-list li:has(.parts-note) { flex-wrap: wrap; padding-bottom: 4px; }
+.parts-note { flex-basis: 100%; display: flex; align-items: center; gap: 8px; padding-left: 23px; }
+.hunk-tools .pill { align-self: center; }

@@ -5,6 +5,7 @@ import { nextTicks, setAll } from '../staging'
 import { fileTree, loadFilesMode, saveFilesMode, type FilesMode } from '../detail'
 import { CommitHeader } from './CommitHeader'
 import { CommitBox } from './CommitBox'
+import { chosenCount, clearFile, type PartsMap } from '../parts'
 import { DiscardAll } from './ToolButtons'
 import type { NoticeData } from './Notice'
 
@@ -12,7 +13,7 @@ type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<st
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** Right column. Shows the modifications, or the files of the selected commit; a file opens its diff. Reading only. */
-export function DetailPanel({ path, ask, commit, view, file, github, onOpen, onSelect, onBack, onChanged, onNotice }: { path: string; ask: Ask; commit: string; view: WorkView; file: string; github: string; onOpen: (file: string) => void; onSelect: (hash: string) => void; onBack: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }) {
+export function DetailPanel({ path, ask, commit, view, file, github, parts, onParts, onOpen, onSelect, onBack, onChanged, onNotice }: { path: string; ask: Ask; commit: string; view: WorkView; file: string; github: string; parts: PartsMap; onParts: (next: (before: PartsMap) => PartsMap) => void; onOpen: (file: string) => void; onSelect: (hash: string) => void; onBack: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }) {
   const [mode, setMode] = useState<FilesMode>(loadFilesMode)
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
   useEffect(() => { setFolded(new Set()) }, [commit])
@@ -27,6 +28,14 @@ export function DetailPanel({ path, ask, commit, view, file, github, onOpen, onS
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   // keep the user's ticks when the list is read again; new files get the default
   useEffect(() => { setTicks((before) => nextTicks(changes, before)) }, [changes])
+  // choosing a part of a file ticks the file
+  const seen = useRef<ReadonlySet<string>>(new Set())
+  useEffect(() => {
+    const now = new Set(Object.keys(parts))
+    const fresh = [...now].filter((f) => !seen.current.has(f))
+    seen.current = now
+    if (fresh.length > 0) setTicks((before) => ({ ...before, ...Object.fromEntries(fresh.map((f) => [f, true])) }))
+  }, [parts])
   const merging = view.operation === 'merge'
   const allOn = changes.length > 0 && changes.every((c) => ticks[c.path] || merging)
 
@@ -86,11 +95,17 @@ export function DetailPanel({ path, ask, commit, view, file, github, onOpen, onS
                 <span className={`mono code ${CHANGE_TONE[c.code] ?? 'muted'}`}>{c.code}</span>
                 <span className="mono small">{row.name}</span>
               </button>
+              {commit === '' && parts[c.path] && (
+                <span className="parts-note small muted">
+                  <span data-testid="parts-partly">{t('parts.partly', { n: chosenCount(parts[c.path]!), total: parts[c.path]!.total })}</span>
+                  <button type="button" className="btn sm" data-testid="parts-whole" aria-label={t('parts.whole.aria', { file: c.path })} onClick={() => onParts((m) => clearFile(m, c.path))}>{t('parts.whole')}</button>
+                </span>
+              )}
             </li>
           )
         })}
       </ul>
-      {commit === '' && <CommitBox path={path} view={view} ticks={ticks} ask={ask} onDone={() => { onOpen(''); onChanged() }} />}
+      {commit === '' && <CommitBox path={path} view={view} ticks={ticks} parts={parts} ask={ask} onStale={() => onParts(() => ({}))} onDone={() => { onParts(() => ({})); onOpen(''); onChanged() }} />}
     </div>
   )
 }

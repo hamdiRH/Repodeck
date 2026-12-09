@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
 import { MAX_TITLE, amendBlocker, blocker, parseCommitAnswer, tickedPaths, type Risk } from '../staging'
 import type { Problem, WorkView } from '../workspace'
+import { isStale, toParts, type PartsMap } from '../parts'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
-type Props = { path: string; view: WorkView; ticks: Record<string, boolean>; ask: Ask; onDone: () => void }
+type Props = { path: string; view: WorkView; ticks: Record<string, boolean>; parts: PartsMap; ask: Ask; onStale: () => void; onDone: () => void }
 type Outcome = { kind: 'ok'; message: string } | { kind: 'partial'; message: string; problem: Problem | null } | { kind: 'problem'; problem: Problem } | { kind: 'error'; reason: string }
 
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** Title, description, amend, Commit and Commit & Push. Only ticked files are recorded; secrets and big files ask first. */
-export function CommitBox({ path, view, ticks, ask, onDone }: Props) {
+export function CommitBox({ path, view, ticks, parts, ask, onStale, onDone }: Props) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [amend, setAmend] = useState(false)
@@ -23,7 +24,8 @@ export function CommitBox({ path, view, ticks, ask, onDone }: Props) {
   const ticked = tickedPaths(view.changes, ticks)
   const merging = view.operation === 'merge'
   const files = merging ? view.changes.map((c) => c.path) : ticked
-  const stop = blocker(view, files, title, amend)
+  const partsList = merging ? [] : toParts(parts, files)
+  const stop = blocker(view, files, title, amend) || (amend && partsList.length > 0 ? 'commit.parts.amend' : '')
   const noAmend = amendBlocker(view)
   const canAmend = noAmend === ''
 
@@ -31,11 +33,14 @@ export function CommitBox({ path, view, ticks, ask, onDone }: Props) {
     setBusy(true)
     setOutcome(null)
     try {
-      const res = parseCommitAnswer(await ask('git-commit', { path, git: { files, title, body, push, op: amend ? 'amend' : '', branch: view.branch, operation: view.operation, confirmed } }))
+      const res = parseCommitAnswer(await ask('git-commit', { path, git: { files, title, body, push, op: amend ? 'amend' : '', branch: view.branch, operation: view.operation, confirmed, ...(partsList.length > 0 ? { parts: partsList } : {}) } }))
       if (!alive.current) return
       if (res.kind === 'risks') { setRisks({ list: res.risks, push }); return }
       setRisks(null)
-      if (res.kind === 'problem') { setOutcome({ kind: 'problem', problem: res.problem }); return }
+      if (res.kind === 'problem') {
+        if (partsList.length > 0 && isStale(`${res.problem.title} ${res.problem.help} ${res.problem.details}`)) { onStale(); setOutcome({ kind: 'error', reason: t('commit.parts.cleared') }) } else setOutcome({ kind: 'problem', problem: res.problem })
+        return
+      }
       setTitle(''); setBody(''); setAmend(false)
       setOutcome(res.kind === 'done' ? { kind: 'ok', message: res.message } : { kind: 'partial', message: res.message, problem: res.problem })
       onDone()
@@ -60,6 +65,7 @@ export function CommitBox({ path, view, ticks, ask, onDone }: Props) {
         {t('commit.amend')}
       </label>
       {!canAmend && <small className="muted" data-testid="commit-amend-why">{t(noAmend as Exclude<typeof noAmend, ''>)}</small>}
+      {partsList.length > 0 && <small className="muted" data-testid="commit-parts-note">{tn('commit.parts.note', partsList.length)}</small>}
       {merging && <small className="muted" data-testid="commit-merge-note">{t('commit.merge.note')}</small>}
       {stop && <small className="muted" data-testid="commit-blocker">{t(stop)}</small>}
       <div className="row">
