@@ -161,7 +161,7 @@ button { font: inherit; color: inherit; }
 .ws-sec-body { display: flex; flex-direction: column; gap: 2px; }
 .ws-pull-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lbl { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 10px 4px 2px; }
-.ws-cols, .ws-commit-btn { display: grid; grid-template-columns: 190px 112px minmax(0, 1fr) 96px 64px; gap: 10px; align-items: center; padding: 0 8px; }
+.ws-cols, .ws-commit-btn { display: grid; grid-template-columns: 190px 112px minmax(0, 1fr) 104px; gap: 10px; align-items: center; padding: 0 8px; }
 .ws-cols { padding-bottom: 8px; margin-right: 12px; }
 .ws-cols .lbl, .ws-cols.lbl { padding: 0 8px 8px; }
 .ws-commits { list-style: none; margin: 0; padding: 0; }
@@ -344,3 +344,10 @@ textarea.ws-input { height: 78px; padding: 8px 12px; resize: none; }
 .side-account-text strong, .side-account-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar.closed .side-account { justify-content: center; padding: 8px 0; }
 .ws-page > .ws-grid > .card > :not(.ws-scroll) { flex-shrink: 0; }
+
+/* history columns (patch 0047) */
+.col-head { position: relative; white-space: nowrap; }
+.col-grip { position: absolute; top: -4px; bottom: -4px; right: -9px; width: 8px; cursor: col-resize; touch-action: none; border-radius: 2px; }
+.col-grip:hover, .col-grip:focus-visible { background: var(--primary); outline: none; }
+.ws-wip .ws-subject { font-style: italic; color: var(--muted); }
+.ws-commit-btn .ws-lane { overflow: hidden; }

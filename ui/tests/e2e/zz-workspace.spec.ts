@@ -73,7 +73,7 @@ test('the header, branches, history and changes come from the engine view', asyn
   await expect(first.getByTestId('ws-chip').locator('.label-name')).toHaveText(['main'])
   await expect(page.getByTestId('ws-commit').nth(1)).toContainText('2 days ago')
   await expect(page.getByTestId('ws-commit').nth(1).getByTestId('ws-chip').locator('.label-name')).toHaveText('v1.0')
-  await expect(page.getByTestId('ws-commit').nth(1)).toContainText('bbbbbbb')
+  await expect(page.getByTestId('ws-commit').nth(1)).not.toContainText('bbbbbbb') // no SHA column any more: the hash is in the detail panel
   await expect(page.getByTestId('ws-more')).toBeVisible()
   // changes
   await expect(page.getByTestId('ws-changes').locator('li')).toHaveCount(3)
