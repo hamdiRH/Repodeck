@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { parseWorkspace, type Loaded } from './workspace'
+import { tokenOf } from './live'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
 
@@ -12,6 +13,7 @@ export function useWorkspace(path: string, ask: Ask) {
   const askRef = useRef(ask)
   askRef.current = ask
   const run = useRef(0)
+  const stamp = useRef('') // the fingerprint of the project taken just before the last read; Live compares against it
   const [limit, setLimit] = useState(300)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
@@ -21,6 +23,7 @@ export function useWorkspace(path: string, ask: Ask) {
     setLoading(true)
     setError('')
     try {
+      try { stamp.current = tokenOf(await askRef.current('git-query', { path, git: { op: 'pulse' } })) } catch { stamp.current = '' }
       const res = parseWorkspace(await askRef.current('git-view', { path, git: { limit } }))
       if (alive.current && mine === run.current) setLoaded(res)
     } catch (e) {
@@ -34,5 +37,5 @@ export function useWorkspace(path: string, ask: Ask) {
   useEffect(() => { setLimit(300); setLoaded(null) }, [path])
   useEffect(() => { void refresh() }, [refresh])
   const loadMore = useCallback(() => setLimit((n) => Math.min(n + 500, 5000)), [])
-  return { loaded, loading, error, refresh, loadMore, limit }
+  return { loaded, loading, error, refresh, loadMore, limit, stamp }
 }

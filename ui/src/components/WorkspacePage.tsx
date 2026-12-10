@@ -24,6 +24,7 @@ import { useConsole } from '../useConsole'
 import { ConsolePanel } from './ConsolePanel'
 import { ActivityDrawer } from './ActivityDrawer'
 import { ExtraButtons } from './ExtraButtons'
+import { useLive } from '../useLive'
 import { BottomDrawer } from './BottomDrawer'
 import { LinkOpener, ProblemDetails } from './ProblemDetails'
 import { nextTab, type DrawerTab } from '../drawer'
@@ -35,7 +36,8 @@ type Props = { item: NavItem; connected: boolean; state: AppState | null; ask: A
 export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
   const path = pathFromHash(hash)
   const project = state?.projects.find((p) => p.path === path) ?? null
-  const { loaded, loading, error, refresh, loadMore } = useWorkspace(project ? project.path : '', ask)
+  const { loaded, loading, error, refresh, loadMore, stamp } = useWorkspace(project ? project.path : '', ask)
+  useLive(project ? project.path : '', ask, stamp, refresh, loading, !!project && !error)
   const [showAnyway, setShowAnyway] = useState(false)
   const [notice, setNotice] = useState<NoticeData | null>(null)
   useEffect(() => { setNotice(null); setShowAnyway(false); setDrawer(null) }, [project?.path])
