@@ -736,6 +736,20 @@ export const en = {
   'cmenu.copied.message': 'Commit message copied.',
   'cmenu.copy.failed': 'Could not copy. The browser did not allow it.',
   'cmenu.open.failed': 'Could not open the commit page: {reason}',
+  'drawer.label': 'Tools',
+  'drawer.tabs': 'Drawer tabs',
+  'drawer.resize': 'Resize the drawer. Use the arrow keys up and down.',
+  'problem.show': 'Show details',
+  'problem.title': 'Details',
+  'problem.close': 'Close',
+  'problem.copy': 'Copy details',
+  'problem.copied': 'Copied.',
+  'problem.copyFailed': 'Could not copy. The browser did not allow it.',
+  'problem.links': 'Links from the message',
+  'problem.link.open': 'Open {link}',
+  'problem.lines': '{n} lines of details',
+  'side.account': 'Account in use: {name}',
+  'side.account.none': 'No account yet',
 } as const
 
 export type TextKey = keyof typeof en

@@ -86,3 +86,27 @@ export function toBase64(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   return btoa(out)
 }
+
+/** Colour codes and other terminal control sequences are not shown: the console shows plain text. */
+export function stripAnsi(s: string): string {
+  return s
+    .replace(/\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g, '') // links and titles
+    .replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '') // colours, cursor moves
+    .replace(/\u001b[()][0-9A-Za-z]/g, '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '') // what is left of other control characters
+}
+
+export type Block = { command: string; output: string }
+
+/** The console text as a conversation: each line that starts with "$ " is a command, what follows is its answer. */
+export function parseBlocks(text: string): Block[] {
+  const blocks: Block[] = []
+  let cur: { command: string; lines: string[] } | null = null
+  const close = () => { if (cur) blocks.push({ command: cur.command, output: cur.lines.join('\n').replace(/^\n+|\s+$/g, '') }) }
+  for (const line of stripAnsi(text).replace(/\r\n?/g, '\n').split('\n')) {
+    if (line.startsWith('$ ')) { close(); cur = { command: line.slice(2), lines: [] } }
+    else { cur ??= { command: '', lines: [] }; cur.lines.push(line) }
+  }
+  close()
+  return blocks.filter((b) => b.command !== '' || b.output !== '')
+}

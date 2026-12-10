@@ -6,7 +6,8 @@ import { AccountsPage } from './components/AccountsPage'
 import { ProjectsPage } from './components/ProjectsPage'
 import { WorkspacePage } from './components/WorkspacePage'
 import { NAV, pageFromHash, type PageId } from './nav'
-import { loadSide, saveSide, toggleSide, type SideState } from './sidebar'
+import { activeAccount, loadSide, saveSide, toggleSide, type SideState } from './sidebar'
+import { pathFromHash } from './workspace'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './theme'
 import { useEngine } from './useEngine'
 import { useAppState } from './useAppState'
@@ -45,6 +46,7 @@ export function App() {
     })
   }, [])
 
+  const account = activeAccount(data.state, page === 'workspace' ? pathFromHash(hash) : '')
   const item = NAV.find((n) => n.id === page) ?? NAV[0]!
   const engine = status.kind === 'connected' ? status.engine : null
   const avatarSource = useMemo(() => (engine ? (u: string) => engine.avatarUrl(u) : null), [engine])
@@ -53,8 +55,8 @@ export function App() {
     <div className="app">
       <TitleBar buildId={buildId} />
       <div className="body">
-        <Sidebar side={side} onToggleSide={toggleSide2} page={page} onNavigate={navigate} theme={theme} onToggleTheme={toggleTheme} engine={status} update={update} onUpdate={applyUpdate} />
-        <main className="main" data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}>{item.id === 'projects' ? <ProjectsPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} refresh={data.refresh} /> : item.id === 'workspace' ? <WorkspacePage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} hash={hash} /> : item.id === 'accounts' ? <AccountsPage item={item} connected={status.kind === 'connected'} state={data.state} error={data.error} ask={data.ask} refresh={data.refresh} /> : <Page item={item} />}</main>
+        <Sidebar side={side} onToggleSide={toggleSide2} page={page} onNavigate={navigate} theme={theme} onToggleTheme={toggleTheme} engine={status} account={account} update={update} onUpdate={applyUpdate} />
+        <main className="main" data-page={page} data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}>{item.id === 'projects' ? <ProjectsPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} refresh={data.refresh} /> : item.id === 'workspace' ? <WorkspacePage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} hash={hash} /> : item.id === 'accounts' ? <AccountsPage item={item} connected={status.kind === 'connected'} state={data.state} error={data.error} ask={data.ask} refresh={data.refresh} /> : <Page item={item} />}</main>
       </div>
     </div>
     </AvatarSource.Provider>

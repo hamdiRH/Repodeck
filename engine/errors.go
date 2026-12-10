@@ -49,6 +49,7 @@ var problemRules = []rule{
 	{`please tell me who you are|unable to auto-detect email|empty ident name`, "No commit identity", "Choose an account for this project, or set a default account.", nil},
 	{`gh007|publish a private email`, "GitHub blocked your private email", "Use your GitHub no-reply email in this account, or change the email setting on GitHub.", nil},
 	{`gh001|large files detected|exceeds github's file size limit`, "A file is too large for GitHub", "Files over 100 MB are refused. Remove the file from the commit, or use Git LFS.", nil},
+	{`push cannot contain secrets|secret scanning|gh013.*secret`, "GitHub found a secret in your commits", "A token or password is inside a commit you are pushing, so GitHub refused the push. Remove it from that commit (the details name the file and line), then push again. If it is safe, GitHub gives a link to allow it.", nil},
 	{`gh006|gh013|protected branch|repository rule violations`, "The branch is protected", "GitHub does not accept a direct push here. Create another branch and open a pull request.", nil},
 	{`permission denied \(publickey\)`, "SSH key refused", "Add this account's public key to GitHub, then use Test SSH on the Accounts tab.", nil},
 	{`host key verification failed`, "Unknown SSH server", "Run \"ssh -T git@github.com\" in the console and confirm GitHub's fingerprint in an external terminal.", nil},

@@ -6,10 +6,13 @@ import type { UpdateState } from '../api/update'
 import { t } from '../i18n'
 import { UpdateCard } from './UpdateCard'
 import { themeIcon, type SideState } from '../sidebar'
+import type { Account } from '../api/state'
+import { Avatar } from './Avatar'
+import { initialOf } from '../graph'
 
-type Props = { page: PageId; onNavigate: (id: PageId) => void; theme: Theme; onToggleTheme: () => void; engine: EngineStatus; update: UpdateState; onUpdate: () => void; side: SideState; onToggleSide: () => void }
+type Props = { page: PageId; onNavigate: (id: PageId) => void; theme: Theme; onToggleTheme: () => void; engine: EngineStatus; account: Account | null; update: UpdateState; onUpdate: () => void; side: SideState; onToggleSide: () => void }
 
-export function Sidebar({ page, onNavigate, theme, onToggleTheme, engine, update, onUpdate, side, onToggleSide }: Props) {
+export function Sidebar({ page, onNavigate, theme, onToggleTheme, engine, account, update, onUpdate, side, onToggleSide }: Props) {
   const closed = side === 'closed'
   const engineText = engine.kind === 'connected' ? t('engine.connected') : engine.kind === 'checking' ? t('engine.checking') : t('engine.offline')
   const themeName = theme === 'light' ? t('theme.toDark') : t('theme.toLight')
@@ -43,6 +46,13 @@ export function Sidebar({ page, onNavigate, theme, onToggleTheme, engine, update
       </nav>
       <span className="spacer" />
       {closed ? (update.step === 'available' && <span className="update-dot" data-testid="update-dot" role="status" aria-label={t('update.available')} title={t('update.available')} />) : <UpdateCard state={update} onApply={onUpdate} />}
+      {account && (
+        <div className="side-account" data-testid="side-account" data-account={account.id} title={t('side.account', { name: account.label || account.username })}>
+          <Avatar username={account.username} color={account.color} initial={initialOf(account.label || account.username)} />
+          {!closed && <span className="side-account-text"><strong data-testid="side-account-name">{account.label || account.username}</strong>{account.username && account.username !== account.label && <small className="muted mono">@{account.username}</small>}</span>}
+          {closed && <span className="sr-only">{t('side.account', { name: account.label || account.username })}</span>}
+        </div>
+      )}
       <div className="engine-row" data-testid="engine-status" data-state={engine.kind} title={engine.kind === 'offline' ? engine.reason : closed ? engineText : undefined}>
         <span className={`dot ${engine.kind}`} aria-hidden="true" />
         {closed ? <span className="sr-only">{engineText}</span> : engineText}
