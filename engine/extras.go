@@ -924,6 +924,8 @@ func query(repo string, q gitRequest) (map[string]any, error) {
 		res = map[string]any{"report": report(repo, q.Body)}
 	case "pulls":
 		res = pullList(repo)
+	case "pulse":
+		res, err = pulse(repo)
 	case "activity":
 		res = map[string]any{"activity": activityList(repo)}
 	case "activity-output":
