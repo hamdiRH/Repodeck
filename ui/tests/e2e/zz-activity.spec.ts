@@ -130,7 +130,9 @@ test('Open in Console fills the command box and does not run it', async ({ page 
   await expect(page.getByTestId('console')).toBeVisible()
   await expect(page.getByTestId('console-input')).toHaveValue('git checkout nope')
   expect(st.runs).toBe(0)
-  // sending another one replaces the text
+  // Activity and Console are two tabs of one drawer: go back to Activity, send another one, the text is replaced
+  await expect(page.getByTestId('activity')).toHaveCount(0)
+  await page.getByTestId('drawer-tab-activity').click()
   await rows(page).nth(2).getByTestId('activity-toggle').click()
   await rows(page).nth(2).getByTestId('activity-console').click()
   await expect(page.getByTestId('console-input')).toHaveValue('git branch topic')
@@ -201,6 +203,7 @@ test.describe('real engine', () => {
     await expect(ok).toBeVisible()
     await failed.getByTestId('activity-console').click()
     await expect(page.getByTestId('console-input')).toHaveValue(/^git tag .*v1/)
+    await page.getByTestId('drawer-tab-activity').click()
     await page.getByTestId('activity-copy-all').click()
     await page.getByTestId('activity-clear').click()
     await expect(rows(page)).toHaveCount(0)

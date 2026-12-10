@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -116,4 +117,16 @@ func commitURL(repo, hash string) (string, error) {
 		return "", errors.New("this project has no GitHub remote")
 	}
 	return "https://github.com/" + slug + "/commit/" + hash, nil
+}
+
+// helpLink accepts only the few GitHub pages that Git's own messages point to, so that "Open link" cannot be used to open anything else.
+func helpLink(raw string) (string, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" {
+		return "", errors.New("this link cannot be opened from here")
+	}
+	if h := strings.ToLower(u.Hostname()); h != "github.com" && h != "docs.github.com" {
+		return "", errors.New("only github.com links can be opened from here")
+	}
+	return u.String(), nil
 }

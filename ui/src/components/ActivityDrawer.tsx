@@ -25,7 +25,7 @@ export function ActivityDrawer({ path, ask, onClose, onConsole }: Props) {
   }
   const now = Date.now()
   return (
-    <section className="card activity" aria-label={t('activity.title')} data-testid="activity">
+    <section className="activity" aria-label={t('activity.title')} data-testid="activity">
       <div className="row">
         <h2 className="grow" id="activity-title">{t('activity.title')}</h2>
         <span className="muted small" data-testid="activity-count">{t('activity.summary', { n: act.entries.length, running: countOf(act.entries, 'running'), failed: countOf(act.entries, 'failed') })}</span>

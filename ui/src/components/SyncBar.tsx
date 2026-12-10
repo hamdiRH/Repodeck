@@ -1,4 +1,5 @@
 import { t } from '../i18n'
+import { ProblemDetails } from './ProblemDetails'
 import { fixPlan, pushLabel, syncBlocker, type SyncKind } from '../sync'
 import type { useSync } from '../useSync'
 import type { WorkView } from '../workspace'
@@ -31,7 +32,7 @@ export function SyncNotice({ view, sync }: { view: WorkView | null; sync: Sync }
             <div data-testid="sync-problem">
               {s.problem.title && <p className="bad"><strong>{s.problem.title}</strong></p>}
               {s.problem.help && <p className="muted small">{s.problem.help}</p>}
-              {s.problem.details && <pre className="mono small wrap">{s.problem.details}</pre>}
+              <ProblemDetails details={s.problem.details} title={s.problem.title} autoOpen />
               <div className="row">
                 {s.problem.fixes.map((f) => <FixButton key={f.id} id={f.id} label={f.label} retry={s.retry} sync={sync} />)}
               </div>

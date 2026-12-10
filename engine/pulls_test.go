@@ -84,3 +84,19 @@ func TestCommitURL(t *testing.T) {
 		}
 	}
 }
+
+func TestHelpLink(t *testing.T) {
+	for _, ok := range []string{
+		"https://github.com/hamdiRH/saas-boilerplate/security/secret-scanning/unblock-secret/3NGzQSuMtFbjESUxOVGkT3YH7Qw",
+		"https://docs.github.com/code-security/secret-scanning/working-with-push-protection",
+	} {
+		if got, err := helpLink(ok); err != nil || got == "" {
+			t.Errorf("%s: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"http://github.com/a", "https://evil.example/github.com", "https://github.com.evil.example/x", "https://user@github.com/a", "https://github.com:444/a", "file:///C:/x", "javascript:alert(1)", "", "github.com/a"} {
+		if _, err := helpLink(bad); err == nil {
+			t.Errorf("%q must be refused", bad)
+		}
+	}
+}
