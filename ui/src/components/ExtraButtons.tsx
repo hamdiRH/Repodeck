@@ -4,6 +4,7 @@ import { patchBlocker, prBlocker } from '../console'
 import type { WorkView } from '../workspace'
 import type { NoticeData } from './Notice'
 import { PatchDialog } from './PatchDialog'
+import { Ico } from './Ico'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
 type Props = { view: WorkView; path: string; ask: Ask; consoleOpen: boolean; onConsole: () => void; activityOpen: boolean; onActivity: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }
@@ -25,10 +26,10 @@ export function ExtraButtons({ view, path, ask, consoleOpen, onConsole, activity
   }
   return (
     <>
-      <button type="button" className="btn" data-testid="pr-btn" disabled={pr !== ''} title={pr !== '' ? t(pr) : t('pr.hint')} onClick={() => void openPr()}>{t('pr.button')}</button>
-      <button type="button" className="btn" data-testid="patch-btn" disabled={ap !== ''} title={ap !== '' ? t(ap) : t('patch.hint')} onClick={() => setPatch(true)}>{t('patch.button')}</button>
-      <button type="button" className="btn" data-testid="console-btn" aria-pressed={consoleOpen} onClick={onConsole}>{t('console.button')}</button>
-      <button type="button" className="btn" data-testid="activity-btn" aria-pressed={activityOpen} onClick={onActivity}>{t('activity.button')}</button>
+      <button type="button" className="btn tb" data-testid="pr-btn" disabled={pr !== ''} title={pr !== '' ? t(pr) : t('pr.hint')} onClick={() => void openPr()}><Ico name="pr" /><span>{t('pr.button')}</span></button>
+      <button type="button" className="btn tb" data-testid="patch-btn" disabled={ap !== ''} title={ap !== '' ? t(ap) : t('patch.hint')} onClick={() => setPatch(true)}><Ico name="patch" /><span>{t('patch.button')}</span></button>
+      <button type="button" className="btn tb" data-testid="console-btn" aria-pressed={consoleOpen} onClick={onConsole}><Ico name="terminal" /><span>{t('console.button')}</span></button>
+      <button type="button" className="btn tb" data-testid="activity-btn" aria-pressed={activityOpen} onClick={onActivity}><Ico name="activity" /><span>{t('activity.button')}</span></button>
       {patch && <PatchDialog view={view} path={path} ask={ask} onChanged={onChanged} onNotice={onNotice} onClose={() => setPatch(false)} />}
     </>
   )

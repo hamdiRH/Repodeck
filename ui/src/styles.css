@@ -373,3 +373,18 @@ textarea.ws-input { height: 78px; padding: 8px 12px; resize: none; }
 .chg-actions .btn { min-width: 26px; padding: 0 6px; }
 .chg-none { margin: 0; padding: 4px 8px; }
 @media (hover: none) { .chg-actions { opacity: 1; } }
+
+/* Top bar of the workspace (patch 0051, reference: GitKraken top bar, review point 5) */
+.ws-top { flex-wrap: wrap; row-gap: 8px; align-items: center; }
+.ws-top .ws-head { gap: 8px; min-width: 0; flex-wrap: wrap; }
+.top-tools { display: flex; align-items: stretch; gap: 4px; flex-wrap: wrap; margin-left: auto; justify-content: flex-end; }
+.top-menu { position: relative; }
+.top-pick { display: inline-flex; align-items: center; gap: 6px; height: 36px; max-width: 340px; }
+.top-label { display: inline-flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.15; text-align: left; }
+.top-label strong { font-size: 14px; }
+.top-path { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-pop { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 260px; max-width: 380px; max-height: 50vh; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.top-pop .ws-list li[data-current="true"] { font-weight: 600; }
+.btn.tb, .btn-primary.tb { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: auto; min-width: 52px; padding: 5px 8px; font-size: 11.5px; line-height: 1.1; }
+.btn-primary.tb .ico, .btn.tb .ico { flex: none; }
+.ws-page > .ws-top { flex: none; }
