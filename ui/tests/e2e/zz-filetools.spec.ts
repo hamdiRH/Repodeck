@@ -45,7 +45,7 @@ async function open(page: Page) {
   await expect(page.getByTestId('ws-changes')).toBeVisible()
   return asked
 }
-const file = (page: Page, n = 0) => page.getByTestId('ws-change').nth(n).getByRole('button')
+const file = (page: Page, n = 0) => page.getByTestId('ws-change').nth(n).locator('.ws-file')
 
 test('an open file has four tabs; Diff is first, and the diff tools show only there', async ({ page }) => {
   await open(page)
@@ -170,7 +170,7 @@ test.describe('real engine', () => {
   test('File, Blame and History of a real file, in the folder and in a commit', async ({ page }) => {
     await page.goto(`/?engine=${ENGINE}&token=${TOKEN}#/workspace?p=${encodeURIComponent(dir)}`)
     await expect(page.getByTestId('ws-change')).toHaveCount(1)
-    await page.getByTestId('ws-change').getByRole('button').click()
+    await page.getByTestId('ws-change').locator('.ws-file').click()
     await page.getByTestId('tab-file').click()
     await expect(page.getByTestId('file-line')).toHaveCount(4)
     await expect(page.getByTestId('file-view')).toContainText('four, not committed')
@@ -184,7 +184,7 @@ test.describe('real engine', () => {
     // choosing the older commit opens it, and the same file there has only two lines
     await page.getByTestId('filelog-item').nth(1).getByRole('button').click()
     await expect(page.getByTestId('ws-commit-panel')).toBeVisible()
-    await page.getByTestId('ws-change').getByRole('button').click()
+    await page.getByTestId('ws-change').locator('.ws-file').click()
     await page.getByTestId('tab-file').click()
     await expect(page.getByTestId('file-line')).toHaveCount(2)
     await page.getByTestId('tab-blame').click()

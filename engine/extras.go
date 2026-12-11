@@ -962,6 +962,8 @@ func query(repo string, q gitRequest) (map[string]any, error) {
 // change performs one of the extra actions. The caller holds the repository lock.
 func change(repo string, q gitRequest) (string, error) {
 	switch q.Op {
+	case "stage", "unstage":
+		return stagePaths(repo, q.Op == "stage", q.Files)
 	case "revert-lines":
 		return revertLines(repo, q.File, q.Body, q.Lines)
 	case "saved-restore":

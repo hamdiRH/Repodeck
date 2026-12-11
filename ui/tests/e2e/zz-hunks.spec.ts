@@ -35,7 +35,7 @@ async function open(page: Page, doAnswer: (b: Record<string, any>) => { status?:
   await expect(page.getByTestId('ws-changes')).toBeVisible()
   return done
 }
-const file = (page: Page, n = 0) => page.getByTestId('ws-change').nth(n).getByRole('button')
+const file = (page: Page, n = 0) => page.getByTestId('ws-change').nth(n).locator('.ws-file')
 
 test('every hunk has a Revert hunk button, and a confirmation names what happens and keeps Cancel focused', async ({ page }) => {
   await open(page)
@@ -142,7 +142,7 @@ test.describe('real engine', () => {
   test('revert a hunk, then chosen lines of another, then Undo brings the last one back', async ({ page }) => {
     writeFileSync(join(dir, 'f.txt'), numbered({ 3: 'line 03 CHANGED', 12: 'line 12 NEW' }, [14], { 16: ['added A', 'added B'] }))
     await page.goto(`/?engine=${ENGINE}&token=${TOKEN}#/workspace?p=${encodeURIComponent(dir)}`)
-    await page.getByTestId('ws-change').getByRole('button').click()
+    await page.getByTestId('ws-change').locator('.ws-file').click()
     await expect(page.getByTestId('hunk-revert')).toHaveCount(2) // lines 12 to 16 are close, so Git makes them one hunk
     // the first hunk is the line 03 change
     await page.getByTestId('hunk-revert').first().click()
@@ -178,7 +178,7 @@ test.describe('real engine', () => {
     git(dir, 'checkout', '--', 'f.txt')
     writeFileSync(join(dir, 'f.txt'), numbered({ 5: 'line 05 ONLY' }))
     await page.goto(`/?engine=${ENGINE}&token=${TOKEN}#/workspace?p=${encodeURIComponent(dir)}`)
-    await page.getByTestId('ws-change').getByRole('button').click()
+    await page.getByTestId('ws-change').locator('.ws-file').click()
     await page.getByTestId('hunk-revert').click()
     await page.getByTestId('confirm-ok').click()
     await expect(page.getByTestId('ws-diffmain')).toHaveCount(0)

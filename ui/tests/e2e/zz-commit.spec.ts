@@ -15,18 +15,33 @@ const STATE = {
   default: 'a1',
   repos: [{ path: 'C:\\code\\api', name: 'api', github: 'bob/api', ssh: false, account: '', warnings: [], missing: false }],
 }
+/** A changed file: staged (in the index) or not. */
+const ch = (path: string, code: string, staged: boolean) => ({ path, orig: '', code, staged, unstaged: !staged, x: staged ? code : '', y: staged ? '' : code })
 const baseView = (over: Record<string, unknown> = {}) => ({
   view: {
     branch: 'main', upstream: 'origin/main', head: 'a'.repeat(40), ahead: 0, behind: 0, operation: '', width: 1, more: false, refs: [], stashes: [],
-    changes: [{ path: 'src/server.go', code: 'M' }, { path: 'ui/drawer.tsx', code: 'M' }, { path: 'notes.txt', code: '?' }],
+    changes: [ch('src/server.go', 'M', true), ch('ui/drawer.tsx', 'M', false), ch('notes.txt', '?', false)],
     commits: [{ hash: 'a'.repeat(40), parents: [], author: 'bob', email: 'b@x.dev', date: new Date().toISOString(), refs: ['HEAD -> refs/heads/main'], subject: 'First', col: 0, lines: [] }],
     ...over,
   },
 })
+const moves: Record<string, any>[] = []
 async function open(page: Page, view = baseView()) {
+  moves.length = 0
+  const model = JSON.parse(JSON.stringify(view)) as ReturnType<typeof baseView>
   await page.route('**/api/state', (r) => r.fulfill({ json: STATE }))
   await page.route('**/api/git-status', (r) => r.fulfill({ json: { git: {} } }))
-  await page.route('**/api/git-view', (r) => r.fulfill({ json: view }))
+  await page.route('**/api/git-view', (r) => r.fulfill({ json: model }))
+  await page.route('**/api/git-do', (r) => { // stage and unstage move files between the two lists
+    const b = r.request().postDataJSON()
+    moves.push(b)
+    for (const c of model.view.changes as ReturnType<typeof ch>[]) {
+      if (!b.git.files.includes(c.path)) continue
+      const staging = b.git.op === 'stage'
+      Object.assign(c, ch(c.path, c.code, staging))
+    }
+    return r.fulfill({ json: { message: 'ok' } })
+  })
   const sent: Record<string, any>[] = []
   await page.route('**/api/git-commit', async (r) => { const b = r.request().postDataJSON(); sent.push(b); await r.fulfill({ json: b.git.confirmed ? { message: 'Committed', committed: true } : nextAnswer.value }) })
   await page.goto(`/?engine=${MOCK}&token=${TOKEN}#/workspace?p=${encodeURIComponent('C:\\code\\api')}`)
@@ -39,34 +54,57 @@ async function open(page: Page, view = baseView()) {
 }
 const nextAnswer: { value: Record<string, unknown> } = { value: { message: 'Committed', committed: true } }
 
-test('tracked files start ticked, the new file unticked; Commit waits for a title and a ticked file', async ({ page }) => {
+test('files start where Git has them; Commit waits for a title and a staged file', async ({ page }) => {
   nextAnswer.value = { message: 'Committed', committed: true }
   await open(page)
-  const ticks = page.getByTestId('ws-tick')
-  await expect(ticks).toHaveCount(3)
-  await expect(ticks.nth(0)).toBeChecked()
-  await expect(ticks.nth(1)).toBeChecked()
-  await expect(ticks.nth(2)).not.toBeChecked()
+  await expect(page.getByTestId('chg-title-unstaged')).toHaveText('Unstaged files (2)')
+  await expect(page.getByTestId('chg-title-staged')).toHaveText('Staged files (1)')
+  await expect(page.getByTestId('commit-staged-note')).toHaveText('1 file staged')
   await expect(page.getByTestId('commit-go')).toBeDisabled()
   await expect(page.getByTestId('commit-blocker')).toContainText('Write a commit title')
   await page.getByTestId('commit-title').fill('feat: x')
   await expect(page.getByTestId('commit-go')).toBeEnabled()
-  await page.getByTestId('stage-all').click() // everything ticked -> button turns into Unstage all
-  await expect(ticks.nth(2)).toBeChecked()
-  await page.getByTestId('stage-all').click()
-  await expect(ticks.nth(0)).not.toBeChecked()
+  await page.getByTestId('stage-all').click() // everything moves to Staged
+  await expect(page.getByTestId('chg-title-staged')).toHaveText('Staged files (3)')
+  await expect(page.getByTestId('chg-none-unstaged')).toBeVisible()
+  expect(moves[0]!.git).toMatchObject({ op: 'stage', files: ['ui/drawer.tsx', 'notes.txt'], branch: 'main', operation: '' })
+  await page.getByTestId('unstage-all').click()
+  await expect(page.getByTestId('chg-title-unstaged')).toHaveText('Unstaged files (3)')
+  await expect(page.getByTestId('chg-none-staged')).toBeVisible()
   await expect(page.getByTestId('commit-go')).toBeDisabled()
-  await expect(page.getByTestId('commit-blocker')).toContainText('Tick at least one file')
+  await expect(page.getByTestId('commit-blocker')).toContainText('Stage at least one file')
 })
 
-test('Commit sends only the ticked files, the title, the description and what the user was looking at', async ({ page }) => {
+test('one file moves with its own button, in both directions', async ({ page }) => {
+  await open(page)
+  const un = page.getByTestId('chg-unstaged')
+  await un.getByTestId('ws-change').filter({ hasText: 'notes.txt' }).getByTestId('stage-file').click()
+  await expect(page.getByTestId('chg-staged').getByTestId('ws-change').filter({ hasText: 'notes.txt' })).toHaveCount(1)
+  await expect(un.getByTestId('ws-change')).toHaveCount(1)
+  expect(moves[0]!.git).toMatchObject({ op: 'stage', files: ['notes.txt'] })
+  await page.getByTestId('chg-staged').getByTestId('ws-change').filter({ hasText: 'server.go' }).getByTestId('unstage-file').click()
+  await expect(un.getByTestId('ws-change')).toHaveCount(2)
+  expect(moves[1]!.git).toMatchObject({ op: 'unstage', files: ['src/server.go'] })
+})
+
+test('a list folds, and Staged files can be hidden without losing the count', async ({ page }) => {
+  await open(page)
+  await page.getByTestId('chg-fold-unstaged').click()
+  await expect(page.getByTestId('ws-changes')).toHaveCount(0)
+  await expect(page.getByTestId('chg-title-unstaged')).toHaveText('Unstaged files (2)')
+  await expect(page.getByTestId('chg-fold-unstaged')).toHaveAttribute('aria-expanded', 'false')
+  await page.getByTestId('chg-fold-unstaged').click()
+  await expect(page.getByTestId('ws-changes')).toBeVisible()
+})
+
+test('Commit sends the title, the description and what the user was looking at, and no list of files', async ({ page }) => {
   const sent = await open(page)
-  await page.getByTestId('ws-tick').nth(1).uncheck()
   await page.getByTestId('commit-title').fill('fix: port')
   await page.getByTestId('commit-body').fill('Longer text')
   await page.getByTestId('commit-go').click()
   await expect(page.getByTestId('commit-done')).toHaveText('Committed')
-  expect(sent[0]).toMatchObject({ path: 'C:\\code\\api', git: { files: ['src/server.go'], title: 'fix: port', body: 'Longer text', push: false, op: '', branch: 'main', operation: '', confirmed: false } })
+  expect(sent[0]).toMatchObject({ path: 'C:\\code\\api', git: { index: true, title: 'fix: port', body: 'Longer text', push: false, op: '', branch: 'main', operation: '', confirmed: false } })
+  expect(sent[0]!.git.files).toBeUndefined() // the engine commits exactly what is staged
   await expect(page.getByTestId('commit-title')).toHaveValue('') // the form is cleared after a commit
 })
 
@@ -131,8 +169,8 @@ test('amend: refused when the last commit is already on the remote; allowed othe
   expect(sent[0]!.git.op).toBe('amend')
 })
 
-test('conflicts and other operations block Commit; a merge commit takes every file and locks the ticks', async ({ page }) => {
-  await open(page, baseView({ changes: [{ path: 'a.go', code: 'U' }, { path: 'b.go', code: 'M' }] }))
+test('conflicts and other operations block Commit; a merge commit takes what the merge staged', async ({ page }) => {
+  await open(page, baseView({ changes: [ch('a.go', 'U', false), ch('b.go', 'M', true)] }))
   await page.getByTestId('commit-title').fill('x')
   await expect(page.getByTestId('commit-go')).toBeDisabled()
   await expect(page.getByTestId('commit-blocker')).toContainText('Resolve the conflicts')
@@ -141,14 +179,12 @@ test('conflicts and other operations block Commit; a merge commit takes every fi
   await p2.getByTestId('commit-title').fill('x')
   await expect(p2.getByTestId('commit-blocker')).toContainText('Finish or abort')
   const p3 = await page.context().newPage()
-  const sent = await open(p3, baseView({ operation: 'merge', changes: [{ path: 'a.go', code: 'M' }, { path: 'n.txt', code: 'A' }] }))
-  await expect(p3.getByTestId('ws-tick').first()).toBeDisabled()
-  await expect(p3.getByTestId('ws-tick').first()).toBeChecked()
+  const sent = await open(p3, baseView({ operation: 'merge', changes: [ch('a.go', 'M', true), ch('n.txt', 'A', true)] }))
   await expect(p3.getByTestId('commit-merge-note')).toBeVisible()
   await p3.getByTestId('commit-title').fill("Merge branch 'c1'")
   await p3.getByTestId('commit-go').click()
   await expect.poll(() => sent.length).toBe(1)
-  expect(sent[0]!.git.files).toEqual(['a.go', 'n.txt'])
+  expect(sent[0]!.git.index).toBe(true)
   expect(sent[0]!.git.operation).toBe('merge')
 })
 
@@ -196,14 +232,19 @@ test.describe('real engine', () => {
     await expect(page.getByTestId('ws-name')).toHaveText('cdemo')
   }
 
-  test('only ticked files are committed; unticked changes and new files stay in the folder', async ({ page }) => {
+  test('only staged files are committed; the other changes and new files stay in the folder', async ({ page }) => {
     writeFileSync(join(dir, 'a.txt'), 'one changed\n')
     writeFileSync(join(dir, 'b.txt'), 'bee changed\n')
     writeFileSync(join(dir, 'new.txt'), 'brand new\n')
     await go(page)
     await expect(page.getByTestId('ws-change')).toHaveCount(3)
-    const row = (name: string) => page.getByTestId('ws-change').filter({ hasText: name })
-    await row('b.txt').getByTestId('ws-tick').uncheck()
+    await expect(page.getByTestId('chg-staged').getByTestId('ws-change')).toHaveCount(0) // nothing is staged by itself
+    await page.getByTestId('commit-title').fill('Too early')
+    await expect(page.getByTestId('commit-go')).toBeDisabled()
+    const row = (name: string) => page.getByTestId('chg-unstaged').getByTestId('ws-change').filter({ hasText: name })
+    await row('a.txt').getByTestId('stage-file').click()
+    await expect(page.getByTestId('chg-staged').getByTestId('ws-change')).toHaveCount(1)
+    expect(git(dir, 'diff', '--cached', '--name-only')).toBe('a.txt') // the real index, so a terminal sees the same
     await page.getByTestId('commit-title').fill('Change a only')
     await page.getByTestId('commit-body').fill('Body text')
     await page.getByTestId('commit-go').click()
@@ -222,9 +263,8 @@ test.describe('real engine', () => {
     writeFileSync(join(dir, '.env'), 'API_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789\n')
     await go(page)
     const before = git(dir, 'rev-parse', 'HEAD')
-    const env = page.getByTestId('ws-change').filter({ hasText: '.env' })
-    await env.getByTestId('ws-tick').check()
-    await page.getByTestId('ws-change').filter({ hasText: 'b.txt' }).getByTestId('ws-tick').uncheck()
+    await page.getByTestId('chg-unstaged').getByTestId('ws-change').filter({ hasText: '.env' }).getByTestId('stage-file').click()
+    await expect(page.getByTestId('chg-staged').getByTestId('ws-change')).toHaveCount(1)
     await page.getByTestId('commit-title').fill('Add env')
     await page.getByTestId('commit-go').click()
     await expect(page.getByTestId('risk-dialog')).toBeVisible()
@@ -240,8 +280,8 @@ test.describe('real engine', () => {
   test('Commit & Push sends the commit to the remote', async ({ page }) => {
     writeFileSync(join(dir, 'b.txt'), 'bee pushed\n')
     await go(page)
-    await page.getByTestId('ws-change').filter({ hasText: 'b.txt' }).getByTestId('ws-tick').check()
-    await page.getByTestId('ws-change').filter({ hasText: 'new.txt' }).getByTestId('ws-tick').uncheck()
+    await page.getByTestId('chg-unstaged').getByTestId('ws-change').filter({ hasText: 'b.txt' }).getByTestId('stage-file').click()
+    await expect(page.getByTestId('chg-staged').getByTestId('ws-change')).toHaveCount(1)
     await page.getByTestId('commit-title').fill('Push me')
     await page.getByTestId('commit-push').click()
     await expect(page.getByTestId('commit-done')).toBeVisible()

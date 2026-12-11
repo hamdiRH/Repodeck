@@ -1,27 +1,18 @@
 import type { TextKey } from './i18n'
-import type { Change, Commit, Problem, WorkView } from './workspace'
+import type { Commit, Problem, WorkView } from './workspace'
 import { refChips } from './workspace'
-
-/** Which changed files are ticked. Tracked files start ticked, new (untracked) ones start unticked, and a choice survives a refresh. */
-export function nextTicks(changes: Change[], before: Record<string, boolean> | null): Record<string, boolean> {
-  const out: Record<string, boolean> = {}
-  for (const c of changes) out[c.path] = before && c.path in before ? before[c.path]! : c.code !== '?'
-  return out
-}
-export const tickedPaths = (changes: Change[], ticks: Record<string, boolean>): string[] => changes.filter((c) => ticks[c.path]).map((c) => c.path)
-export const setAll = (changes: Change[], on: boolean): Record<string, boolean> => Object.fromEntries(changes.map((c) => [c.path, on]))
 
 export const MAX_TITLE = 72
 
 /** Why Commit cannot be pressed yet, as a text key; empty when it can. The engine checks all of this again. */
-export function blocker(view: WorkView, ticked: string[], title: string, amend: boolean): TextKey | '' {
+export function blocker(view: WorkView, staged: string[], title: string, amend: boolean): TextKey | '' {
   if (view.changes.some((c) => c.code === 'U')) return 'commit.block.conflicts'
   if (view.operation !== '' && view.operation !== 'merge') return 'commit.block.operation'
   const t = title.trim()
   if (t === '') return 'commit.block.title'
   if (/[\r\n]/.test(t)) return 'commit.block.titleLines'
   if (view.operation === 'merge') return ''
-  if (ticked.length === 0 && !amend) return 'commit.block.files'
+  if (staged.length === 0 && !amend) return 'commit.block.files'
   return ''
 }
 

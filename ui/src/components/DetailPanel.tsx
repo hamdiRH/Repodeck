@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { t, tn } from '../i18n'
 import { CHANGE_TONE, codeText, parseCommitInfo, shortHash, type CommitDetail, type WorkView } from '../workspace'
-import { nextTicks, setAll } from '../staging'
+import type { Side } from '../changes'
 import { fileTree, loadFilesMode, saveFilesMode, type FilesMode } from '../detail'
 import { CommitHeader } from './CommitHeader'
 import { CommitBox } from './CommitBox'
-import { chosenCount, clearFile, type PartsMap } from '../parts'
+import { ChangesLists } from './ChangesLists'
 import { DiscardAll } from './ToolButtons'
 import type { NoticeData } from './Notice'
 
@@ -13,31 +13,19 @@ type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<st
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** Right column. Shows the modifications, or the files of the selected commit; a file opens its diff. Reading only. */
-export function DetailPanel({ path, ask, commit, view, file, github, parts, onParts, onOpen, onSelect, onBack, onChanged, onNotice }: { path: string; ask: Ask; commit: string; view: WorkView; file: string; github: string; parts: PartsMap; onParts: (next: (before: PartsMap) => PartsMap) => void; onOpen: (file: string) => void; onSelect: (hash: string) => void; onBack: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }) {
+export function DetailPanel({ path, ask, commit, view, file, side, github, onOpen, onSelect, onBack, onChanged, onNotice }: { path: string; ask: Ask; commit: string; view: WorkView; file: string; side: Side | ''; github: string; onOpen: (file: string, side: Side | '') => void; onSelect: (hash: string) => void; onBack: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }) {
   const [mode, setMode] = useState<FilesMode>(loadFilesMode)
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
   useEffect(() => { setFolded(new Set()) }, [commit])
   const chooseMode = (m: FilesMode) => { setMode(m); saveFilesMode(m) }
   const toggleDir = (d: string) => setFolded((f) => { const n = new Set(f); if (n.has(d)) n.delete(d); else n.add(d); return n })
   const changes = view.changes
-  const [ticks, setTicks] = useState<Record<string, boolean>>(() => nextTicks(changes, null))
   const [info, setInfo] = useState<CommitDetail | null>(null)
   const [infoErr, setInfoErr] = useState('')
   const alive = useRef(true)
   const run = useRef(0)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
-  // keep the user's ticks when the list is read again; new files get the default
-  useEffect(() => { setTicks((before) => nextTicks(changes, before)) }, [changes])
-  // choosing a part of a file ticks the file
-  const seen = useRef<ReadonlySet<string>>(new Set())
-  useEffect(() => {
-    const now = new Set(Object.keys(parts))
-    const fresh = [...now].filter((f) => !seen.current.has(f))
-    seen.current = now
-    if (fresh.length > 0) setTicks((before) => ({ ...before, ...Object.fromEntries(fresh.map((f) => [f, true])) }))
-  }, [parts])
   const merging = view.operation === 'merge'
-  const allOn = changes.length > 0 && changes.every((c) => ticks[c.path] || merging)
 
   useEffect(() => {
     setInfo(null); setInfoErr('')
@@ -48,14 +36,14 @@ export function DetailPanel({ path, ask, commit, view, file, github, parts, onPa
       .catch((e) => { if (alive.current && mine === run.current) setInfoErr(reason(e)) })
   }, [commit, path])
 
-  const files = commit === '' ? changes : info?.files ?? []
+  const files = commit === '' ? [] : info?.files ?? []
+  const staged = view.changes.filter((c) => c.staged).map((c) => c.path)
   return (
     <div className="card ws-changes" aria-label={commit === '' ? t('ws.changes') : t('ws.commit.title', { hash: shortHash(commit) })} data-testid={commit === '' ? 'ws-changes-panel' : 'ws-commit-panel'}>
       {commit === '' ? (
         <div className="row">
           <h2 className="grow">{tn('ws.changes.title', changes.length)}</h2>
-          {changes.length > 0 && <DiscardAll view={view} path={path} ask={ask} onChanged={() => { onOpen(''); onChanged() }} onNotice={onNotice} />}
-          {changes.length > 0 && !merging && <button type="button" className="btn sm" data-testid="stage-all" onClick={() => setTicks(setAll(changes, !allOn))}>{allOn ? t('commit.unstageAll') : t('commit.stageAll')}</button>}
+          {changes.length > 0 && <DiscardAll view={view} path={path} ask={ask} onChanged={() => { onOpen('', ''); onChanged() }} onNotice={onNotice} />}
         </div>
       ) : (
         <>
@@ -67,13 +55,14 @@ export function DetailPanel({ path, ask, commit, view, file, github, parts, onPa
       )}
       {commit === '' && changes.length === 0 && <p className="muted" data-testid="ws-clean">{t('ws.clean')}</p>}
       {commit !== '' && info && info.files.length === 0 && <p className="muted" data-testid="ws-nofiles">{t('ws.commit.nofiles')}</p>}
-      {files.length > 1 && (
+      {commit !== '' && files.length > 1 && (
         <div className="seg files-mode" role="group" aria-label={t('files.mode')}>
           <button type="button" className="btn sm" data-testid="files-path" aria-pressed={mode === 'path'} onClick={() => chooseMode('path')}>{t('files.path')}</button>
           <button type="button" className="btn sm" data-testid="files-tree" aria-pressed={mode === 'tree'} onClick={() => chooseMode('tree')}>{t('files.tree')}</button>
         </div>
       )}
-      <ul className="ws-list" data-testid="ws-changes">
+      {commit === '' && changes.length > 0 && <ChangesLists view={view} path={path} ask={ask} file={file} side={side} onOpen={onOpen} onChanged={onChanged} onNotice={onNotice} />}
+      {commit !== '' && <ul className="ws-list" data-testid="ws-changes">
         {(mode === 'tree' ? fileTree(files, folded) : files.map((f) => ({ kind: 'file' as const, file: f, name: f.path, depth: 0 }))).map((row) => {
           if (row.kind === 'dir') {
             const closed = folded.has(row.path)
@@ -90,22 +79,15 @@ export function DetailPanel({ path, ask, commit, view, file, github, parts, onPa
           const c = row.file
           return (
             <li key={c.path} data-testid="ws-change" data-code={c.code} className={c.path === file ? 'on' : ''} style={mode === 'tree' ? { paddingLeft: row.depth * 14 } : undefined}>
-              {commit === '' && <input type="checkbox" data-testid="ws-tick" aria-label={t('commit.tick.aria', { file: c.path })} checked={merging || !!ticks[c.path]} disabled={merging} onChange={(e: { target: { checked: boolean } }) => setTicks({ ...ticks, [c.path]: e.target.checked })} />}
-              <button type="button" className="ws-file" aria-pressed={c.path === file} onClick={() => onOpen(c.path === file ? '' : c.path)} title={c.orig ? t('ws.renamed', { from: c.orig }) : t(codeText(c.code))}>
+              <button type="button" className="ws-file" aria-pressed={c.path === file} onClick={() => onOpen(c.path === file ? '' : c.path, '')} title={c.orig ? t('ws.renamed', { from: c.orig }) : t(codeText(c.code))}>
                 <span className={`mono code ${CHANGE_TONE[c.code] ?? 'muted'}`}>{c.code}</span>
                 <span className="mono small">{row.name}</span>
               </button>
-              {commit === '' && parts[c.path] && (
-                <span className="parts-note small muted">
-                  <span data-testid="parts-partly">{t('parts.partly', { n: chosenCount(parts[c.path]!), total: parts[c.path]!.total })}</span>
-                  <button type="button" className="btn sm" data-testid="parts-whole" aria-label={t('parts.whole.aria', { file: c.path })} onClick={() => onParts((m) => clearFile(m, c.path))}>{t('parts.whole')}</button>
-                </span>
-              )}
             </li>
           )
         })}
-      </ul>
-      {commit === '' && <CommitBox path={path} view={view} ticks={ticks} parts={parts} ask={ask} onStale={() => onParts(() => ({}))} onDone={() => { onParts(() => ({})); onOpen(''); onChanged() }} />}
+      </ul>}
+      {commit === '' && <CommitBox path={path} view={view} staged={staged} ask={ask} onDone={() => { onOpen('', ''); onChanged() }} />}
     </div>
   )
 }
