@@ -132,10 +132,10 @@ test('files can be listed as a path or as a tree; folders fold, and the choice i
   await page.reload()
   await row(page, H1).click()
   await expect(page.getByTestId('files-tree')).toHaveAttribute('aria-pressed', 'true')
-  // a file still opens its diff from the tree, and the list of changes keeps its boxes
+  // the lists of working changes are flat (and fold big folders of new files), the tree is for the files of a commit
   await page.getByTestId('ws-back').click()
-  await expect(page.getByTestId('ws-tick')).toHaveCount(2)
-  await expect(page.getByTestId('tree-dir')).toHaveCount(1)
+  await expect(page.getByTestId('chg-unstaged').getByTestId('ws-change')).toHaveCount(2)
+  await expect(page.getByTestId('tree-dir')).toHaveCount(0)
 })
 
 test('a commit with one file has no Path or Tree switch', async ({ page }) => {

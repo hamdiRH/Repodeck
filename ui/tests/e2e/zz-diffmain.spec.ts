@@ -29,7 +29,7 @@ async function open(page: Page, answer: (b: Record<string, any>) => { status?: n
   await expect(page.getByTestId('ws-changes')).toBeVisible()
   return asked
 }
-const file = (page: Page, n = 0) => page.getByTestId('ws-change').nth(n).getByRole('button')
+const file = (page: Page, n = 0) => page.getByTestId('ws-change').nth(n).locator('.ws-file')
 
 test('a file opens its diff in the middle, in place of the history, and Close brings the history back', async ({ page }) => {
   await open(page)

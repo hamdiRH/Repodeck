@@ -351,3 +351,25 @@ textarea.ws-input { height: 78px; padding: 8px 12px; resize: none; }
 .col-grip:hover, .col-grip:focus-visible { background: var(--primary); outline: none; }
 .ws-wip .ws-subject { font-style: italic; color: var(--muted); }
 .ws-commit-btn .ws-lane { overflow: hidden; }
+
+/* changes panel: Unstaged and Staged lists (patch 0049) */
+.chg { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; }
+.chg-sec { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.chg-head { align-items: center; gap: 8px; }
+.chg-head h3 { margin: 0; font: 600 13px var(--font-title); }
+.chg-fold { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--text); font: inherit; padding: 2px 4px; cursor: pointer; border-radius: var(--radius-2); }
+.chg-fold:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.chg-fold .ws-chev { transition: transform 0.12s; }
+.chg-fold .ws-chev.open { transform: rotate(90deg); }
+.chg-list, .chg-sub { list-style: none; margin: 0; padding: 0; }
+.chg-list { max-height: 34vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-2); }
+.chg-sub { padding-left: 18px; }
+.chg-row { display: flex; align-items: center; gap: 4px; padding: 0 4px; min-width: 0; }
+.chg-row:hover, .chg-row.on { background: var(--surface-2); }
+.chg-row .ws-file { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; }
+.chg-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chg-actions { display: inline-flex; gap: 4px; flex: none; opacity: 0; }
+.chg-row:hover .chg-actions, .chg-row:focus-within .chg-actions, .chg-row.on .chg-actions { opacity: 1; }
+.chg-actions .btn { min-width: 26px; padding: 0 6px; }
+.chg-none { margin: 0; padding: 4px 8px; }
+@media (hover: none) { .chg-actions { opacity: 1; } }
