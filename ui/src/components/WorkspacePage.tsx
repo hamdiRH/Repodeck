@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { NavItem } from '../nav'
-import type { AppState, Project } from '../api/state'
-import { accountLabelOf } from '../projects'
+import type { AppState } from '../api/state'
 import { t } from '../i18n'
 import { pathFromHash, workspaceHash, type WorkView } from '../workspace'
 import { useWorkspace } from '../useWorkspace'
@@ -12,6 +11,9 @@ import { HistoryPanel } from './HistoryPanel'
 import { CommitMenu, type MenuState } from './CommitMenu'
 import type { Side } from '../changes'
 import { PageHead } from './Page'
+import { TopBar } from './TopBar'
+import { Ico } from './Ico'
+import type { TopCommand } from '../topbar'
 import { SyncButtons, SyncNotice } from './SyncBar'
 import { ToolButtons } from './ToolButtons'
 import { ConflictsScreen } from './ConflictsScreen'
@@ -44,6 +46,7 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
   useEffect(() => { if (loaded?.kind === 'view' && loaded.view.operation === '') setShowAnyway(false) }, [loaded])
   const current = loaded?.kind === 'view' ? loaded.view : null
   const [drawer, setDrawer] = useState<DrawerTab | null>(null)
+  const [cmd, setCmd] = useState<TopCommand | null>(null)
   const consoleOpen = drawer === 'console'
   const activityOpen = drawer === 'activity'
   const [fill, setFill] = useState({ text: '', n: 0 })
@@ -55,17 +58,18 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
   return (
     <LinkOpener.Provider value={project ? openLink : null}>
     <section className="page ws-page" aria-labelledby="page-title">
-      <PageHead item={item}>
+      {project && state ? (
+        <TopBar item={item} project={project} state={state} view={current} path={project.path} ask={ask} onChanged={() => void refresh()} onNotice={setNotice} onCommand={(name) => setCmd((c) => ({ name, n: (c?.n ?? 0) + 1 }))}>
         {project && current && <ToolButtons view={current} path={project.path} ask={ask} onChanged={() => void refresh()} onNotice={setNotice} />}
         {project && current && <ExtraButtons view={current} path={project.path} ask={ask} consoleOpen={consoleOpen} onConsole={() => setDrawer((d) => nextTab(d, 'console'))} activityOpen={activityOpen} onActivity={() => setDrawer((d) => nextTab(d, 'activity'))} onChanged={() => void refresh()} onNotice={setNotice} />}
         {project && current && <SyncButtons view={current} sync={sync} />}
-        {project && <button type="button" className="btn" data-testid="ws-refresh" disabled={loading} onClick={() => void refresh()}>{loading ? t('ws.refreshing') : t('ws.refresh')}</button>}
-      </PageHead>
+        {project && <button type="button" className="btn tb" data-testid="ws-refresh" disabled={loading} onClick={() => void refresh()}><Ico name="refresh" /><span>{loading ? t('ws.refreshing') : t('ws.refresh')}</span></button>}
+        </TopBar>
+      ) : <PageHead item={item} />}
       {!connected && <div className="card" data-testid="ws-offline"><p className="muted">{t('ws.offline')}</p></div>}
       {state && !project && <Picker state={state} missing={path !== ''} />}
       {state && project && (
         <>
-          <Header project={project} state={state} view={loaded?.kind === 'view' ? loaded.view : null} />
           <SyncNotice view={current} sync={sync} />
           <NoticeCard notice={notice} onClose={() => setNotice(null)} />
           {error && <p className="bad" role="alert" data-testid="ws-error">{t('ws.error', { reason: error })}</p>}
@@ -77,7 +81,7 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
             </div>
           )}
           {loaded?.kind === 'view' && isConflictOp(loaded.view.operation) && !showAnyway && <ConflictsScreen view={loaded.view} path={project.path} ask={ask} onChanged={() => void refresh()} onNotice={setNotice} onShowWorkspace={() => setShowAnyway(true)} />}
-          {loaded?.kind === 'view' && (!isConflictOp(loaded.view.operation) || showAnyway) && <Panels view={loaded.view} path={project.path} github={project.github} ask={ask} loading={loading} onMore={loadMore} onChanged={() => void refresh()} onNotice={setNotice} />}
+          {loaded?.kind === 'view' && (!isConflictOp(loaded.view.operation) || showAnyway) && <Panels cmd={cmd} view={loaded.view} path={project.path} github={project.github} ask={ask} loading={loading} onMore={loadMore} onChanged={() => void refresh()} onNotice={setNotice} />}
           {drawer && (
             <BottomDrawer tab={drawer} onTab={setDrawer}>
               {drawer === 'console' && <ConsolePanel con={con} fill={fill} onClose={() => setDrawer(null)} />}
@@ -111,28 +115,7 @@ function Picker({ state, missing }: { state: AppState; missing: boolean }) {
   )
 }
 
-function Header({ project, state, view }: { project: Project; state: AppState; view: WorkView | null }) {
-  const acct = accountLabelOf(project, state)
-  return (
-    <div className="ws-head" data-testid="ws-head">
-      <div className="row ws-title">
-        <h2 data-testid="ws-name">{project.name}</h2>
-        <span className="muted mono small" data-testid="ws-path">{project.path}</span>
-        {acct.label && <span className="pill info" data-testid="ws-account">{acct.label}</span>}
-      </div>
-      {view && (
-        <div className="row">
-          <span className="chip mono" data-testid="ws-branch">{view.branch || t('ws.detached')}</span>
-          {view.ahead > 0 && <span className="pill ok" data-testid="ws-ahead">{t('ws.ahead', { n: view.ahead })}</span>}
-          {view.behind > 0 && <span className="pill warn" data-testid="ws-behind">{t('ws.behind', { n: view.behind })}</span>}
-          {view.operation && <span className="pill warn" data-testid="ws-operation">{t('ws.operation', { name: view.operation })}</span>}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function Panels({ view, path, github, ask, loading, onMore, onChanged, onNotice }: { view: WorkView; path: string; github: string; ask: Ask; loading: boolean; onMore: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }) {
+function Panels({ cmd, view, path, github, ask, loading, onMore, onChanged, onNotice }: { cmd: TopCommand | null; view: WorkView; path: string; github: string; ask: Ask; loading: boolean; onMore: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void }) {
   const [selected, setSelectedRaw] = useState('')
   const [file, setFile] = useState('')
   const [side, setSide] = useState<Side | ''>('')
@@ -171,7 +154,7 @@ function Panels({ view, path, github, ask, loading, onMore, onChanged, onNotice 
   useEffect(() => { if (selected !== '' && !stillThere) setSelected('') }, [selected, stillThere]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="ws-grid" data-testid="ws-panels" ref={grid} style={{ gridTemplateColumns: columns(fitted) }}>
-      <BranchPanel view={view} path={path} ask={ask} onChanged={onChanged} onJump={setSelected} />
+      <BranchPanel cmd={cmd} view={view} path={path} ask={ask} onChanged={onChanged} onJump={setSelected} />
       <Splitter side="left" label="panels.left" value={fitted.left} min={LIMITS.left.min} max={LIMITS.left.max} onStart={() => { start.current = fitted.left }} onDrag={(d) => move('left', start.current, d)} onKey={(d) => move('left', fitted.left, d)} onReset={() => reset('left')} />
       {file !== '' ? <DiffPanel path={path} ask={ask} commit={stillThere ? selected : ''} file={file} stamp={stillThere ? '' : `${view.head}|${view.changes.map((c) => `${c.path}${c.code}${c.x}${c.y}`).join(',')}`} onClose={() => openFile('', '')} onCommit={setSelected} view={view} side={stillThere ? '' : side} canRevert={!stillThere && view.operation === '' && side === 'unstaged' && view.changes.some((c) => c.path === file && c.y === 'M')} canMove={!stillThere && view.operation === '' && view.changes.some((c) => c.path === file && (side === 'unstaged' ? c.y === 'M' : side === 'staged' && c.x === 'M'))} onChanged={onChanged} onNotice={onNotice} /> : <HistoryPanel commits={view.commits} width={view.width} more={view.more} selected={stillThere ? selected : ''} onSelect={setSelected} onMenu={(c, x, y) => { setSelected(c.hash); setMenu({ commit: c, x, y }) }} onMore={onMore} loading={loading} head={view.head} changes={view.changes.length} />}
       <Splitter side="right" label="panels.right" value={fitted.right} min={LIMITS.right.min} max={LIMITS.right.max} onStart={() => { start.current = fitted.right }} onDrag={(d) => move('right', start.current, d)} onKey={(d) => move('right', fitted.right, -d)} onReset={() => reset('right')} />

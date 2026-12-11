@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
+import { Ico } from './Ico'
 import { classifyDiff } from '../graph'
 import { parseDiffText, type WorkView } from '../workspace'
 import { discardBlocker, parseSaved, savedSummary, undoBlocker, undoKey, writeGit, type Outcome, type Saved } from '../recover'
@@ -18,8 +19,8 @@ export function ToolButtons({ view, path, ask, onChanged, onNotice }: Props) {
   const stop = undoBlocker(view)
   return (
     <>
-      <button type="button" className="btn" data-testid="undo-btn" disabled={stop !== ''} title={stop !== '' ? t(stop) : t('undo.title', { what: t(undoKey(view.undo!.kind), { detail: view.undo!.detail }) })} onClick={() => setDlg('undo')}>{t('undo.button')}</button>
-      <button type="button" className="btn" data-testid="recover-btn" title={t('recover.hint')} onClick={() => setDlg('recover')}>{t('recover.button')}</button>
+      <button type="button" className="btn tb" data-testid="undo-btn" disabled={stop !== ''} title={stop !== '' ? t(stop) : t('undo.title', { what: t(undoKey(view.undo!.kind), { detail: view.undo!.detail }) })} onClick={() => setDlg('undo')}><Ico name="undo" /><span>{t('undo.button')}</span></button>
+      <button type="button" className="btn tb" data-testid="recover-btn" title={t('recover.hint')} onClick={() => setDlg('recover')}><Ico name="recover" /><span>{t('recover.button')}</span></button>
       {dlg === 'undo' && view.undo && <UndoDialog view={view} path={path} ask={ask} onChanged={onChanged} onNotice={onNotice} onClose={() => setDlg(null)} />}
       {dlg === 'recover' && <RecoverDialog view={view} path={path} ask={ask} onChanged={onChanged} onClose={() => setDlg(null)} />}
     </>
