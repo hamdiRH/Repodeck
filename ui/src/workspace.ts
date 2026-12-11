@@ -5,7 +5,8 @@ import type { TextKey } from './i18n'
 
 export type Ref = { full: string; name: string; kind: 'local' | 'remote' | 'tag'; current: boolean; track: string; hash: string }
 export type Stash = { hash: string; ref: string; message: string }
-export type Change = { path: string; orig: string; code: string }
+/** A changed file. It can be staged, unstaged or both (staged, then changed again). x is the staged change, y the unstaged one. */
+export type Change = { path: string; orig: string; code: string; staged: boolean; unstaged: boolean; x: string; y: string }
 export type Commit = { hash: string; parents: string[]; author: string; date: string; email: string; refs: string[]; subject: string; col: number; lines: number[][] }
 export type Problem = { title: string; help: string; details: string; fixes: { id: string; label: string }[] }
 export type WorkView = {
@@ -49,7 +50,7 @@ export function parseWorkspace(raw: unknown): Loaded {
       operation: str(v.operation),
       refs: list(v.refs).map((x) => ({ full: str(x.full), name: str(x.name), kind: (x.kind === 'remote' ? 'remote' : x.kind === 'tag' ? 'tag' : 'local') as Ref['kind'], current: x.current === true, track: str(x.track), hash: str(x.hash) })).filter((x) => x.name !== ''),
       stashes: list(v.stashes).map((x) => ({ hash: str(x.hash), ref: str(x.ref), message: str(x.message) })),
-      changes: list(v.changes).map((x) => ({ path: str(x.path), orig: str(x.orig), code: str(x.code) })).filter((x) => x.path !== ''),
+      changes: list(v.changes).map(parseChange).filter((x) => x.path !== ''),
       commits: list(v.commits).map((x) => ({ hash: str(x.hash), parents: strs(x.parents), author: str(x.author), date: str(x.date), email: str(x.email), refs: strs(x.refs), subject: str(x.subject), col: num(x.col), lines: Array.isArray(x.lines) ? x.lines.filter(Array.isArray) as number[][] : [] })).filter((x) => x.hash !== ''),
       width: Math.max(1, num(v.width)),
       more: v.more === true,
@@ -87,6 +88,14 @@ export function ago(iso: string, now: number): { key: 'now' | 'minutes' | 'hours
   if (s < 86400) return { key: 'hours', n: Math.floor(s / 3600) }
   if (s < 30 * 86400) return { key: 'days', n: Math.floor(s / 86400) }
   return { key: 'date', n: 0 }
+}
+
+/** An answer from an older engine has no staged/unstaged flags: then the file counts as unstaged, which is how it was shown before. */
+export function parseChange(x: Record<string, unknown>): Change {
+  const code = str(x.code)
+  const staged = x.staged === true
+  const unstaged = typeof x.unstaged === 'boolean' ? x.unstaged : !staged
+  return { path: str(x.path), orig: str(x.orig), code, staged, unstaged, x: str(x.x) || (staged ? code : ''), y: str(x.y) || (unstaged ? code : '') }
 }
 
 export const CHANGE_TONE: Record<string, 'warn' | 'ok' | 'bad' | 'muted'> = { M: 'warn', A: 'ok', D: 'bad', R: 'warn', U: 'bad', '?': 'muted' }

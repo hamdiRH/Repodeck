@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { amendBlocker, blocker, nextTicks, parseCommitAnswer, setAll, tickedPaths } from '../../src/staging'
+import { amendBlocker, blocker, parseCommitAnswer } from '../../src/staging'
 import { parseWorkspace, type WorkView } from '../../src/workspace'
 
 const view = (over: Record<string, unknown> = {}): WorkView => {
@@ -8,19 +8,6 @@ const view = (over: Record<string, unknown> = {}): WorkView => {
   if (l.kind !== 'view') throw new Error('view expected')
   return l.view
 }
-
-test('tracked files start ticked, new files unticked, and a choice survives a refresh', () => {
-  const v = view()
-  const first = nextTicks(v.changes, null)
-  assert.deepEqual(first, { 'a.go': true, 'new.txt': false })
-  const user = { ...first, 'a.go': false, 'new.txt': true }
-  const again = nextTicks([...v.changes, { path: 'b.go', orig: '', code: 'A' }], user)
-  assert.deepEqual(again, { 'a.go': false, 'new.txt': true, 'b.go': true })
-  assert.deepEqual(tickedPaths(v.changes, again), ['new.txt'])
-  // a file that disappeared is forgotten
-  assert.deepEqual(nextTicks([v.changes[0]!], user), { 'a.go': false })
-  assert.deepEqual(setAll(v.changes, true), { 'a.go': true, 'new.txt': true })
-})
 
 test('blocker gives the first reason Commit cannot be pressed', () => {
   const v = view()

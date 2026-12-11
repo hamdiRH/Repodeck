@@ -5,7 +5,7 @@ import "fmt"
 // Set by the build with: -ldflags "-X main.version=... -X main.buildNumber=... -X main.buildCommit=... -X main.channel=..."
 // The defaults are what a local `go build` shows. version must equal the VERSION file (checked by scripts/check_repo.py).
 var (
-	version     = "0.3.0"
+	version     = "0.4.0"
 	buildNumber = "0"
 	buildCommit = "dev"
 	channel     = "dev" // dev, staging or stable

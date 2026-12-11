@@ -278,7 +278,8 @@ test.describe('real engine', () => {
     await page.getByTestId('sync-push').click()
     await expect(page.getByTestId('sync-problem')).toBeVisible()
     await expect(page.getByTestId('fix-pull')).toBeVisible()
-    await expect(page.getByTestId('sync-problem').getByRole('button')).not.toContainText(/force/i)
+    await page.getByTestId('problem-close').click() // a long answer from Git opens in its own window first
+    await expect(page.getByTestId('sync-problem').getByRole('button', { name: /force/i })).toHaveCount(0)
     expect(tip(bare, 'main')).toBe(mate)
     // "Pull first" finds both sides changed, so the choice appears
     await page.getByTestId('fix-pull').click()

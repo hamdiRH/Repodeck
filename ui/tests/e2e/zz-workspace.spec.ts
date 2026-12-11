@@ -73,7 +73,7 @@ test('the header, branches, history and changes come from the engine view', asyn
   await expect(first.getByTestId('ws-chip').locator('.label-name')).toHaveText(['main'])
   await expect(page.getByTestId('ws-commit').nth(1)).toContainText('2 days ago')
   await expect(page.getByTestId('ws-commit').nth(1).getByTestId('ws-chip').locator('.label-name')).toHaveText('v1.0')
-  await expect(page.getByTestId('ws-commit').nth(1)).toContainText('bbbbbbb')
+  await expect(page.getByTestId('ws-commit').nth(1)).not.toContainText('bbbbbbb') // no SHA column any more: the hash is in the detail panel
   await expect(page.getByTestId('ws-more')).toBeVisible()
   // changes
   await expect(page.getByTestId('ws-changes').locator('li')).toHaveCount(3)
@@ -144,7 +144,7 @@ test('selecting a commit shows its message and files; a file shows its colored d
   await expect(page.getByTestId('ws-body')).toHaveText('Body line')
   await expect(page.getByTestId('person-author')).toContainText('bob') // an older answer without people still names the author
   await expect(page.getByTestId('ws-change')).toHaveCount(2)
-  await page.getByTestId('ws-change').first().getByRole('button').click()
+  await page.getByTestId('ws-change').first().locator('.ws-file').click()
   await expect(page.getByTestId('ws-diff')).toContainText('port := 9090')
   expect(diffs[0]).toMatchObject({ git: { hash: 'a'.repeat(40), file: 'src/server.go' } })
   await expect(page.locator('.dl.add')).toHaveCount(1)
@@ -154,7 +154,7 @@ test('selecting a commit shows its message and files; a file shows its colored d
   await expect(page.getByTestId('ws-changes-panel')).toBeVisible()
   await expect(page.getByTestId('ws-diff')).toHaveCount(0)
   // a working-folder file asks for its diff without a commit
-  await page.getByTestId('ws-change').first().getByRole('button').click()
+  await page.getByTestId('ws-change').first().locator('.ws-file').click()
   await expect(page.getByTestId('ws-diff')).toBeVisible()
   expect(diffs[1]).toMatchObject({ git: { file: 'src/server.go' } })
   expect((diffs[1] as { git: Record<string, unknown> }).git.hash).toBeUndefined()
@@ -277,10 +277,10 @@ test.describe('real engine', () => {
     await expect(page.getByTestId('ws-commit-panel')).toBeVisible()
     await expect(page.getByTestId('ws-message')).toHaveText('Second commit on feature')
     await expect(page.getByTestId('ws-change')).toHaveCount(1)
-    await page.getByTestId('ws-change').getByRole('button').click()
+    await page.getByTestId('ws-change').locator('.ws-file').click()
     await expect(page.getByTestId('ws-diff')).toContainText('+two')
     await page.getByTestId('ws-back').click()
-    await page.getByTestId('ws-change').filter({ hasText: 'a.txt' }).getByRole('button').click()
+    await page.getByTestId('ws-change').filter({ hasText: 'a.txt' }).locator('.ws-file').click()
     await expect(page.getByTestId('ws-diff')).toContainText('+one changed')
     await page.getByTestId('diff-close').click() // the diff takes the place of the history until it is closed
     expect(await page.locator('[data-testid="ws-commit"] svg path').count()).toBeGreaterThan(1)

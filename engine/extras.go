@@ -924,6 +924,8 @@ func query(repo string, q gitRequest) (map[string]any, error) {
 		res = map[string]any{"report": report(repo, q.Body)}
 	case "pulls":
 		res = pullList(repo)
+	case "pulse":
+		res, err = pulse(repo)
 	case "activity":
 		res = map[string]any{"activity": activityList(repo)}
 	case "activity-output":
@@ -960,6 +962,10 @@ func query(repo string, q gitRequest) (map[string]any, error) {
 // change performs one of the extra actions. The caller holds the repository lock.
 func change(repo string, q gitRequest) (string, error) {
 	switch q.Op {
+	case "stage", "unstage":
+		return stagePaths(repo, q.Op == "stage", q.Files)
+	case "stage-lines", "unstage-lines":
+		return stageLines(repo, q.File, q.Body, q.Lines, q.Op == "stage-lines")
 	case "revert-lines":
 		return revertLines(repo, q.File, q.Body, q.Lines)
 	case "saved-restore":

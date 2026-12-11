@@ -448,6 +448,12 @@ func slow(name string, q request) (map[string]any, error) {
 				return nil, err
 			}
 			target = link
+		case "link":
+			link, err := helpLink(q.URL)
+			if err != nil {
+				return nil, err
+			}
+			target = link
 		case "pull":
 			link, err := ownPullURL(q.Path, q.URL)
 			if err != nil {

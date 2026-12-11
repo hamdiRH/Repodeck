@@ -4,11 +4,11 @@ import { refChips, type RefChip } from './workspace'
 export const ROW = 44
 export const LANE_COLORS = ['#8B6CFF', '#22D3EE', '#34D399', '#F5B942', '#FF6B86', '#6BA7FF']
 const PAD = 14
-const MAX_WIDTH = 168
+export const GAP = 28
 
-/** Distance between lanes: 28 px as designed, squeezed when there are many lanes so the graph stays inside its column. */
+/** Distance between lanes. It never shrinks: with many branches the graph column gets wider (or is cut off and can be widened), the dots stay the same size, like GitKraken. */
 export function laneGap(lanes: number): number {
-  return lanes <= 1 ? 0 : Math.min(28, (MAX_WIDTH - 2 * PAD) / (lanes - 1))
+  return lanes <= 1 ? 0 : GAP
 }
 export const graphWidth = (lanes: number): number => Math.round(2 * PAD + laneGap(lanes) * Math.max(0, lanes - 1))
 export const laneX = (col: number, lanes: number): number => PAD + laneGap(lanes) * col
@@ -64,8 +64,21 @@ export function classifyDiff(text: string, limit = 2000): { lines: DiffLine[]; c
   return { lines, cut: all.length > limit }
 }
 
-/** The picture on a commit dot is as big as the space between lanes allows. */
-export const nodeRadius = (lanes: number): number => (lanes <= 1 ? 13 : Math.max(7, Math.min(13, Math.floor(laneGap(lanes) / 2) - 1)))
+/** The dot of a commit has one size, whatever the number of lanes. */
+export const NODE_RADIUS = 13
+export const nodeRadius = (_lanes: number): number => NODE_RADIUS
+
+/**
+ * The dotted line of the working changes: from the "WIP" row down to the commit you are on.
+ * `row` is the position in the list (0 is the WIP row), `headRow` the row of the current commit (-1 when it is not loaded).
+ * Returns the vertical piece to draw in that row, or null.
+ */
+export function wipPiece(row: number, headRow: number): { y1: number; y2: number } | null {
+  const mid = ROW / 2
+  if (row === 0) return { y1: mid, y2: ROW }
+  if (headRow < 0 || row > headRow) return null
+  return row === headRow ? { y1: 0, y2: mid } : { y1: 0, y2: ROW }
+}
 
 /**
  * One label per branch (board: Workspace v2). A branch that is on this computer and on GitHub is ONE label, so

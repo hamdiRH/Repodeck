@@ -38,20 +38,28 @@ func ids(p Problem) (s string) {
 
 func TestExplain(t *testing.T) {
 	for msg, want := range map[string]string{
-		"There is no tracking information for the current branch.":                "publish",
-		"! [rejected] main -> main (fetch first)":                                 "pull",
-		"error: Your local changes to the following files would be overwritten":   "stash-retry",
-		"fatal: Unable to create 'x/.git/index.lock': File exists.":               "unlock",
-		"remote: Repository not found.":                                           "signin",
-		"remote: Permission to a/b.git denied to c.":                              "signin",
-		"error: the branch 'x' is not fully merged":                               "delete-force",
-		"remote: error: GH006: Protected branch update failed. [remote rejected]": "",
-		"git@github.com: Permission denied (publickey).":                          "",
-		"something nobody has seen before":                                        "",
+		"There is no tracking information for the current branch.":                                                              "publish",
+		"! [rejected] main -> main (fetch first)":                                                                               "pull",
+		"error: Your local changes to the following files would be overwritten":                                                 "stash-retry",
+		"fatal: Unable to create 'x/.git/index.lock': File exists.":                                                             "unlock",
+		"remote: Repository not found.":                                                                                         "signin",
+		"remote: Permission to a/b.git denied to c.":                                                                            "signin",
+		"error: the branch 'x' is not fully merged":                                                                             "delete-force",
+		"remote: error: GH006: Protected branch update failed. [remote rejected]":                                               "",
+		"git@github.com: Permission denied (publickey).":                                                                        "",
+		"remote: error: GH013: Repository rule violations found for refs/heads/staging.\nremote: - Push cannot contain secrets": "",
+		"something nobody has seen before":                                                                                      "",
 	} {
 		if p := explain(errors.New(msg)); ids(p) != want || p.Title == "" {
 			t.Error(msg, "->", p.Title, ids(p))
 		}
+	}
+	sec := explain(errors.New("remote: error: GH013: Repository rule violations found for refs/heads/staging.\nremote: - Push cannot contain secrets\nremote:   path: .env.example:142"))
+	if sec.Title != "GitHub found a secret in your commits" || !strings.Contains(sec.Details, ".env.example:142") {
+		t.Fatalf("a blocked secret must not be called a protected branch: %q", sec.Title)
+	}
+	if p := explain(errors.New("remote: GH013: Repository rule violations found for refs/heads/main. - Changes must be made through a pull request")); p.Title != "The branch is protected" {
+		t.Fatalf("a real rule violation stays a protected branch: %q", p.Title)
 	}
 	p := explain(errors.New("fatal: unable to access 'https://bob:ghp_secret@github.com/a/b.git/'"))
 	if strings.Contains(p.Details, "ghp_secret") {

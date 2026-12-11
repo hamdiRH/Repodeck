@@ -6,8 +6,8 @@ import { parseCommitInfo, parseDiffText } from '../../src/workspace'
 test('lanes keep their design spacing and squeeze when there are many', () => {
   assert.equal(laneGap(1), 0)
   assert.equal(laneGap(3), 28)
-  assert.ok(laneGap(30) < 28)
-  for (const n of [1, 2, 3, 6, 20, 80]) assert.ok(graphWidth(n) <= 168, `${n} lanes fit`)
+  assert.equal(laneGap(30), 28) // lanes never get closer: the dots keep their size
+  assert.equal(graphWidth(80), 2 * 14 + 28 * 79)
   assert.ok(laneX(79, 80) <= graphWidth(80))
   assert.equal(laneX(0, 3), 14)
   assert.equal(laneX(2, 3), 14 + 56)
@@ -68,7 +68,7 @@ test('commit info and diff answers are read safely', () => {
   assert.equal(parseDiffText(null), '')
 })
 
-import { graphLabels, initialOf, loginFromEmail, nodeRadius, personColor } from '../../src/graph'
+import { graphLabels, initialOf, loginFromEmail, nodeRadius, personColor, wipPiece } from '../../src/graph'
 
 test('a branch on this computer and on GitHub is ONE label with both icons', () => {
   const l = graphLabels(['HEAD -> refs/heads/staging', 'refs/remotes/origin/staging'])
@@ -99,10 +99,19 @@ test('the GitHub login is read from a noreply address, and only from there', () 
 
 test('a picture fits between lanes; the colour of a person is steady', () => {
   assert.equal(nodeRadius(1), 13)
-  assert.ok(nodeRadius(3) <= 13 && nodeRadius(3) >= 7)
-  assert.ok(nodeRadius(80) >= 7)
+  assert.equal(nodeRadius(3), 13)
+  assert.equal(nodeRadius(80), 13) // one size, however many branches
   assert.equal(personColor('Bob'), personColor('Bob'))
   assert.ok(LANE_COLORS.includes(personColor('x')))
   assert.equal(initialOf(' ann'), 'A')
   assert.equal(initialOf(''), '?')
+})
+
+test('wipPiece draws the dotted line from the WIP row down to the current commit', () => {
+  assert.deepEqual(wipPiece(0, 3), { y1: ROW / 2, y2: ROW }) // the WIP row itself: from its dot down
+  assert.deepEqual(wipPiece(1, 3), { y1: 0, y2: ROW }) // rows in between: the whole height
+  assert.deepEqual(wipPiece(3, 3), { y1: 0, y2: ROW / 2 }) // the current commit: from the top to its dot
+  assert.equal(wipPiece(4, 3), null) // below it: nothing
+  assert.equal(wipPiece(2, -1), null) // current commit not loaded: only the WIP row has a piece
+  assert.deepEqual(wipPiece(0, -1), { y1: ROW / 2, y2: ROW })
 })

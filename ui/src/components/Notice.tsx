@@ -1,5 +1,6 @@
 import { t } from '../i18n'
 import type { Problem } from '../workspace'
+import { ProblemDetails } from './ProblemDetails'
 
 export type NoticeData = { tone: 'good' | 'warn' | 'bad'; text: string; problem: Problem | null }
 
@@ -20,7 +21,7 @@ export function ProblemText({ p }: { p: Problem }) {
     <div data-testid="problem">
       {p.title && <p className="bad"><strong>{p.title}</strong></p>}
       {p.help && <p className="muted small">{p.help}</p>}
-      {p.details && <pre className="mono small wrap">{p.details}</pre>}
+      <ProblemDetails details={p.details} title={p.title} />
     </div>
   )
 }

@@ -4,9 +4,10 @@ import { actionsFor, filterRefs, nameProblem, parseBranchAnswer, stashBlocker, t
 import type { Problem, Ref, WorkView } from '../workspace'
 import { canSwitch, filterPulls, isShown, jumpTarget, loadOpen, pullTarget, saveOpen, toggleOpen, type Pull, type SectionId } from '../sections'
 import { usePulls } from '../usePulls'
+import { popTarget, type TopCommand } from '../topbar'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
-type Props = { view: WorkView; path: string; ask: Ask; onChanged: () => void; onJump: (hash: string) => void }
+type Props = { view: WorkView; path: string; ask: Ask; onChanged: () => void; onJump: (hash: string) => void; cmd?: TopCommand | null }
 type Dlg =
   | { kind: 'create'; from: Ref | null }
   | { kind: 'rename'; ref: Ref }
@@ -17,7 +18,7 @@ type Status = { tone: 'good' | 'warn' | 'bad'; text: string; problem: Problem | 
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** The left column of the workspace: find, switch, create, rename, delete, merge and rebase branches, and use stashes. */
-export function BranchPanel({ view, path, ask, onChanged, onJump }: Props) {
+export function BranchPanel({ view, path, ask, onChanged, onJump, cmd = null }: Props) {
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState('')
   const [dlg, setDlg] = useState<Dlg | null>(null)
@@ -61,6 +62,15 @@ export function BranchPanel({ view, path, ask, onChanged, onJump }: Props) {
     if (!r.ok && alive.current) setStatus({ tone: 'bad', text: r.reason, problem: r.problem })
   }
 
+  /** The top bar's Branch, Stash and Pop buttons ask this panel to do the work, so there is one way to do each. */
+  const seen = useRef(cmd?.n ?? 0)
+  useEffect(() => {
+    if (!cmd || cmd.n === seen.current) return
+    seen.current = cmd.n
+    if (cmd.name === 'create') setDlg({ kind: 'create', from: null })
+    else if (cmd.name === 'stash') void quick('stash', '')
+    else { const s = popTarget(view); if (s) void quick('stash-pop', s.hash) }
+  })
   const pick = (id: Act, ref: Ref) => {
     if (id === 'switch') void quick('checkout', ref.full)
     else if (id === 'branch') setDlg({ kind: 'create', from: ref })

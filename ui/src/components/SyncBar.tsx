@@ -1,4 +1,6 @@
 import { t } from '../i18n'
+import { ProblemDetails } from './ProblemDetails'
+import { Ico } from './Ico'
 import { fixPlan, pushLabel, syncBlocker, type SyncKind } from '../sync'
 import type { useSync } from '../useSync'
 import type { WorkView } from '../workspace'
@@ -11,9 +13,9 @@ export function SyncButtons({ view, sync }: { view: WorkView | null; sync: Sync 
   const why = (k: 'fetch' | 'pull' | 'push') => { const b = syncBlocker(k, view); return b ? t(b) : '' }
   return (
     <>
-      <button type="button" className="btn" data-testid="sync-fetch" disabled={busy || why('fetch') !== ''} title={t('sync.fetch.hint')} onClick={() => sync.run('fetch')}>{sync.busy === 'fetch' ? t('sync.working') : t('sync.fetch')}</button>
-      <button type="button" className="btn" data-testid="sync-pull" disabled={busy || why('pull') !== ''} title={why('pull')} onClick={() => sync.run('pull')}>{sync.busy === 'pull' ? t('sync.working') : t('sync.pull')}</button>
-      <button type="button" className="btn-primary" data-testid="sync-push" disabled={busy || why('push') !== ''} title={why('push')} onClick={() => sync.run('push')}>{sync.busy === 'push' ? t('sync.working') : t(pushLabel(view))}</button>
+      <button type="button" className="btn tb" data-testid="sync-fetch" disabled={busy || why('fetch') !== ''} title={t('sync.fetch.hint')} onClick={() => sync.run('fetch')}><Ico name="fetch" /><span>{sync.busy === 'fetch' ? t('sync.working') : t('sync.fetch')}</span></button>
+      <button type="button" className="btn tb" data-testid="sync-pull" disabled={busy || why('pull') !== ''} title={why('pull')} onClick={() => sync.run('pull')}><Ico name="pull" /><span>{sync.busy === 'pull' ? t('sync.working') : t('sync.pull')}</span></button>
+      <button type="button" className="btn-primary tb" data-testid="sync-push" disabled={busy || why('push') !== ''} title={why('push')} onClick={() => sync.run('push')}><Ico name="push" /><span>{sync.busy === 'push' ? t('sync.working') : t(pushLabel(view))}</span></button>
     </>
   )
 }
@@ -31,7 +33,7 @@ export function SyncNotice({ view, sync }: { view: WorkView | null; sync: Sync }
             <div data-testid="sync-problem">
               {s.problem.title && <p className="bad"><strong>{s.problem.title}</strong></p>}
               {s.problem.help && <p className="muted small">{s.problem.help}</p>}
-              {s.problem.details && <pre className="mono small wrap">{s.problem.details}</pre>}
+              <ProblemDetails details={s.problem.details} title={s.problem.title} autoOpen />
               <div className="row">
                 {s.problem.fixes.map((f) => <FixButton key={f.id} id={f.id} label={f.label} retry={s.retry} sync={sync} />)}
               </div>

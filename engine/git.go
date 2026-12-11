@@ -75,10 +75,14 @@ func read(repo string, args ...string) (string, error) {
 }
 
 type Change struct {
-	Path     string `json:"path"`
-	Orig     string `json:"orig,omitempty"`
-	Code     string `json:"code"` // M, A, D, R, ? or U (conflict)
-	unstaged bool
+	Path string `json:"path"`
+	Orig string `json:"orig,omitempty"`
+	Code string `json:"code"` // M, A, D, R, ? or U (conflict): the staged change when there is one, else the other
+	// A file can be in both lists: changed in the index (staged) and changed again in the folder (unstaged).
+	Staged   bool   `json:"staged"`      // the index differs from the last commit
+	Unstaged bool   `json:"unstaged"`    // the folder differs from the index (a new file counts)
+	X        string `json:"x,omitempty"` // what the staged change is: M, A, D, R
+	Y        string `json:"y,omitempty"` // what the unstaged change is: M, D, ? (new) or U (conflict)
 }
 
 // parseChanges reads "git status --porcelain=v2 -z".
@@ -92,7 +96,7 @@ func parseChanges(out string) []Change {
 		}
 		switch l[0] {
 		case '?':
-			list = append(list, Change{Path: l[2:], Code: "?", unstaged: true})
+			list = append(list, Change{Path: l[2:], Code: "?", Unstaged: true, Y: "?"})
 		case '1', '2', 'u':
 			n := map[byte]int{'1': 9, '2': 10, 'u': 11}[l[0]]
 			f := strings.SplitN(l, " ", n)
@@ -100,12 +104,18 @@ func parseChanges(out string) []Change {
 				continue
 			}
 			x, y := f[1][0], f[1][1]
-			c := Change{Path: f[n-1], Code: string(x), unstaged: y != '.'}
+			c := Change{Path: f[n-1], Code: string(x), Staged: x != '.', Unstaged: y != '.'}
+			if x != '.' {
+				c.X = string(x)
+			}
+			if y != '.' {
+				c.Y = string(y)
+			}
 			if x == '.' {
 				c.Code = string(y)
 			}
 			if l[0] == 'u' {
-				c.Code = "U"
+				c.Code, c.Staged, c.Unstaged, c.X, c.Y = "U", false, true, "", "U"
 			}
 			if l[0] == '2' && i+1 < len(items) {
 				i++
@@ -524,7 +534,7 @@ func commitFiles(repo string, files []string, title, body string, amend bool, pa
 			continue
 		}
 		// Git would re-read these files from disk and record something other than what is shown.
-		if c.Code == "D" && !c.unstaged && exists(c.Path) {
+		if c.Code == "D" && !c.Unstaged && exists(c.Path) {
 			return fmt.Errorf("%s was removed from Git but is still on disk. Commit this one from a terminal", c.Path)
 		}
 		chosen++
@@ -541,7 +551,7 @@ func commitFiles(repo string, files []string, title, body string, amend bool, pa
 			}
 			all = append(all, c.Orig)
 		}
-		if c.unstaged {
+		if c.Unstaged {
 			add = append(add, c.Path)
 		}
 	}
@@ -552,12 +562,8 @@ func commitFiles(repo string, files []string, title, body string, amend bool, pa
 		return errors.New("a merge commit must include all files")
 	}
 	if amend {
-		if op != "" || headOf(repo) == "" {
-			return errors.New("there is no commit to change right now")
-		}
-		out, err := read(repo, "for-each-ref", "--contains", "HEAD", "--format=%(refname)", "refs/remotes")
-		if err != nil || strings.TrimSpace(out) != "" {
-			return errors.New("it is already on the remote, undoing it would need a force push")
+		if err := checkAmend(repo, op); err != nil {
+			return err
 		}
 	}
 	if chosen == 0 && op != "merge" && !amend {
@@ -742,6 +748,7 @@ type gitRequest struct {
 	Lines     []int  `json:"lines"` // numbers of the lines chosen inside a hunk
 	Entry     int    `json:"entry"` // one command of the activity log
 	Parts     []Part `json:"parts"` // files of which only some changes are committed
+	Index     bool   `json:"index"` // commit exactly what is staged, not a list of files
 }
 
 // isRepoRoot stops git from silently using a parent repository.
@@ -807,18 +814,32 @@ func gitAction(name, repo string, q gitRequest) (map[string]any, error) {
 		info, err := commitInfo(repo, q.Hash)
 		return map[string]any{"info": info}, err
 	case "git-diff":
+		if q.Mode == "staged" || q.Mode == "unstaged" {
+			d, err := diffSide(repo, q.File, q.Mode)
+			return map[string]any{"diff": d}, err
+		}
 		d, err := diffOf(repo, q.Hash, q.File)
 		return map[string]any{"diff": d}, err
 	case "git-commit":
 		before, merging := headOf(repo), operation(repo) != ""
+		files := q.Files
+		if q.Index {
+			files = stagedPaths(repo) // what is staged is what goes in
+		}
 		if !q.Confirmed {
-			if found := risks(repo, q.Files); len(found) > 0 {
+			if found := risks(repo, files); len(found) > 0 {
 				return map[string]any{"risks": found}, nil
 			}
 		}
 		amend := q.Op == "amend"
-		if err := commitFiles(repo, q.Files, q.Title, q.Body, amend, q.Parts); err != nil {
-			return gitProblem(repo, err), nil
+		var cerr error
+		if q.Index {
+			cerr = commitStaged(repo, q.Title, q.Body, amend)
+		} else {
+			cerr = commitFiles(repo, q.Files, q.Title, q.Body, amend, q.Parts)
+		}
+		if cerr != nil {
+			return gitProblem(repo, cerr), nil
 		}
 		if merging {
 			forgetUndo(repo)

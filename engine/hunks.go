@@ -133,7 +133,7 @@ func revertLines(repo, file, shown string, chosen []int) (string, error) {
 	found := false
 	for _, c := range list {
 		if c.Path == file {
-			if c.Code != "M" {
+			if c.Y != "M" {
 				return "", errors.New("only changes in a file that was already committed can be reverted here")
 			}
 			found = true
@@ -142,7 +142,7 @@ func revertLines(repo, file, shown string, chosen []int) (string, error) {
 	if !found {
 		return "", errors.New("the files changed in the meantime, refresh and try again")
 	}
-	current, err := diffOf(repo, "", file)
+	current, err := diffSide(repo, file, "unstaged") // what the folder has on top of the index: that is what is shown and what is reverted
 	if err != nil {
 		return "", err
 	}
