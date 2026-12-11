@@ -175,3 +175,75 @@ func diffSide(repo, path, side string) (string, error) {
 	}
 	return "", errors.New("file is no longer in the list, refresh")
 }
+
+// stageLines moves one hunk, or chosen lines of it, of a file between the working folder and the index: staging
+// adds them to the index, unstaging takes them out of it. The working folder is never touched. shown is the hunk
+// exactly as the screen showed it, so a file that changed since then is refused instead of guessed at.
+func stageLines(repo, file, shown string, chosen []int, stage bool) (string, error) {
+	if operation(repo) != "" {
+		return "", errors.New("finish or abort the operation in progress first")
+	}
+	if err := okFile(file); err != nil {
+		return "", err
+	}
+	list, err := changes(repo)
+	if err != nil {
+		return "", err
+	}
+	found := false
+	for _, c := range list {
+		if c.Path != file {
+			continue
+		}
+		found = true
+		if c.Code == "U" {
+			return "", errors.New("resolve the conflicts first")
+		}
+		if stage && c.Y != "M" || !stage && c.X != "M" {
+			return "", errors.New("only changes in a file that was already committed can be moved in parts, use the whole file")
+		}
+	}
+	if !found {
+		return "", errors.New("the files changed in the meantime, refresh and try again")
+	}
+	side := "unstaged"
+	if !stage {
+		side = "staged"
+	}
+	current, err := diffSide(repo, file, side)
+	if err != nil {
+		return "", err
+	}
+	if strings.HasSuffix(current, "[diff shortened]") {
+		return "", errors.New("this change is too long to be split here, use a terminal")
+	}
+	header, hunks := splitHunks(current)
+	var hunk string
+	for _, h := range hunks {
+		if sameHunk(h, shown) {
+			hunk = h
+			break
+		}
+	}
+	if hunk == "" {
+		return "", errors.New("the file changed since it was shown, refresh and try again")
+	}
+	args := []string{"apply", "--cached", "--whitespace=nowarn"}
+	var part string
+	if stage {
+		part, _, err = forwardHunk(hunk, chosen, 0)
+	} else {
+		part, err = partialHunk(hunk, chosen)
+		args = append(args, "-R")
+	}
+	if err != nil {
+		return "", err
+	}
+	if _, err := gitIn(repo, time.Minute, header+"\n"+part+"\n", args...); err != nil {
+		return "", fmt.Errorf("the change no longer fits, refresh and try again: %w", err)
+	}
+	if stage {
+		return "Staged.", nil
+	}
+	return "Unstaged.", nil
+}
