@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -309,5 +310,138 @@ func TestRevertLinesWorksOnTheUnstagedSide(t *testing.T) {
 	}
 	if !byPath(t, r)["a"].Staged {
 		t.Fatal("the staged change must stay")
+	}
+}
+
+func sideHunks(t *testing.T, r, file, side string) []string {
+	t.Helper()
+	d, err := diffSide(r, file, side)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, h := splitHunks(d)
+	return h
+}
+
+func twoHunkFile(t *testing.T, home string) string {
+	r := newRepo(t, filepath.Join(home, "r"), "a")
+	var base, edited strings.Builder
+	for i := 1; i <= 40; i++ {
+		fmt.Fprintf(&base, "line %d\n", i)
+		switch i {
+		case 3:
+			edited.WriteString("line 3 changed\n")
+		case 38:
+			edited.WriteString("line 38 changed\n")
+		default:
+			fmt.Fprintf(&edited, "line %d\n", i)
+		}
+	}
+	write(t, r, "a", base.String())
+	mustGit(t, "-C", r, "add", "a")
+	mustGit(t, "-C", r, "commit", "-q", "-m", "base")
+	write(t, r, "a", edited.String())
+	return r
+}
+
+func TestStageHunkMovesOnlyThatHunkAndUnstageBringsItBack(t *testing.T) {
+	home := gitEnv(t)
+	r := twoHunkFile(t, home)
+	h := sideHunks(t, r, "a", "unstaged")
+	if len(h) != 2 {
+		t.Fatalf("hunks %d", len(h))
+	}
+	before, _ := os.ReadFile(filepath.Join(r, "a"))
+	if _, err := stageLines(r, "a", h[1], nil, true); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := os.ReadFile(filepath.Join(r, "a"))
+	if string(before) != string(after) {
+		t.Fatal("the folder must not change")
+	}
+	c := byPath(t, r)["a"]
+	if !c.Staged || !c.Unstaged {
+		t.Fatalf("expected both sides, got %+v", c)
+	}
+	if got := sideHunks(t, r, "a", "staged"); len(got) != 1 || !strings.Contains(got[0], "line 38 changed") {
+		t.Fatalf("staged %v", got)
+	}
+	if got := sideHunks(t, r, "a", "unstaged"); len(got) != 1 || !strings.Contains(got[0], "line 3 changed") {
+		t.Fatalf("unstaged %v", got)
+	}
+	staged := sideHunks(t, r, "a", "staged")
+	if _, err := stageLines(r, "a", staged[0], nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if c := byPath(t, r)["a"]; c.Staged {
+		t.Fatalf("nothing should be staged now: %+v", c)
+	}
+	if got := sideHunks(t, r, "a", "unstaged"); len(got) != 2 {
+		t.Fatalf("unstaged %d", len(got))
+	}
+}
+
+func TestStageChosenLinesOfAHunk(t *testing.T) {
+	home := gitEnv(t)
+	r := newRepo(t, filepath.Join(home, "r"), "a")
+	write(t, r, "a", "one\ntwo\nthree\n")
+	mustGit(t, "-C", r, "add", "a")
+	mustGit(t, "-C", r, "commit", "-q", "-m", "base")
+	write(t, r, "a", "one\ntwo\nthree\nfour\nfive\n")
+	h := sideHunks(t, r, "a", "unstaged")
+	lines := strings.Split(h[0], "\n")[1:]
+	pick := -1
+	for i, l := range lines {
+		if l == "+four" {
+			pick = i
+		}
+	}
+	if pick < 0 {
+		t.Fatalf("no +four in %q", h[0])
+	}
+	if _, err := stageLines(r, "a", h[0], []int{pick}, true); err != nil {
+		t.Fatal(err)
+	}
+	out := mustGit(t, "-C", r, "show", ":a")
+	if out != "one\ntwo\nthree\nfour" {
+		t.Fatalf("index has %q", out)
+	}
+	staged := sideHunks(t, r, "a", "staged")
+	if _, err := stageLines(r, "a", staged[0], nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if out := mustGit(t, "-C", r, "show", ":a"); out != "one\ntwo\nthree" {
+		t.Fatalf("index has %q after unstage", out)
+	}
+}
+
+func TestStageHunkRefusals(t *testing.T) {
+	home := gitEnv(t)
+	r := twoHunkFile(t, home)
+	h := sideHunks(t, r, "a", "unstaged")
+	if _, err := stageLines(r, "a", "@@ -1 +1 @@\n-x\n+y", nil, true); err == nil {
+		t.Fatal("a hunk that is not there must be refused")
+	}
+	if _, err := stageLines(r, "a", h[0], nil, false); err == nil {
+		t.Fatal("nothing is staged: unstaging must be refused")
+	}
+	write(t, r, "new.txt", "x\n")
+	if _, err := stageLines(r, "new.txt", "@@ -0,0 +1 @@\n+x", nil, true); err == nil {
+		t.Fatal("a new file has no hunks to move")
+	}
+	if _, err := stageLines(r, "../a", h[0], nil, true); err == nil {
+		t.Fatal("bad path")
+	}
+}
+
+func TestStageHunkThroughTheAction(t *testing.T) {
+	home := gitEnv(t)
+	r := twoHunkFile(t, home)
+	h := sideHunks(t, r, "a", "unstaged")
+	if _, err := change(r, gitRequest{Op: "stage-lines", File: "a", Body: h[0]}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := change(r, gitRequest{Op: "unstage-lines", File: "a", Body: sideHunks(t, r, "a", "staged")[0]}); err != nil {
+		t.Fatal(err)
 	}
 }

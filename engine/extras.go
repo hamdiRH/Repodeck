@@ -964,6 +964,8 @@ func change(repo string, q gitRequest) (string, error) {
 	switch q.Op {
 	case "stage", "unstage":
 		return stagePaths(repo, q.Op == "stage", q.Files)
+	case "stage-lines", "unstage-lines":
+		return stageLines(repo, q.File, q.Body, q.Lines, q.Op == "stage-lines")
 	case "revert-lines":
 		return revertLines(repo, q.File, q.Body, q.Lines)
 	case "saved-restore":

@@ -11,11 +11,11 @@ import { BlameView, FileView, HistoryView } from './FileTools'
 import type { Side } from '../changes'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
-type Props = { path: string; ask: Ask; commit: string; file: string; stamp: string; onClose: () => void; onCommit: (hash: string) => void; view: WorkView; side: Side | ''; canRevert: boolean; onChanged: () => void; onNotice: (n: NoticeData) => void }
+type Props = { path: string; ask: Ask; commit: string; file: string; stamp: string; onClose: () => void; onCommit: (hash: string) => void; view: WorkView; side: Side | ''; canRevert: boolean; canMove: boolean; onChanged: () => void; onNotice: (n: NoticeData) => void }
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** The changes of one file, in the middle of the workspace where the history was (board: Workspace v2, diff view). */
-export function DiffPanel({ path, ask, commit, file, stamp, onClose, onCommit, view, side, canRevert, onChanged, onNotice }: Props) {
+export function DiffPanel({ path, ask, commit, file, stamp, onClose, onCommit, view, side, canRevert, canMove, onChanged, onNotice }: Props) {
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const [again, setAgain] = useState(0) // bumped after a revert so the diff is read again
   const [asking, setAsking] = useState<{ hunk: number; lines: number[] } | null>(null)
@@ -65,10 +65,20 @@ export function DiffPanel({ path, ask, commit, file, stamp, onClose, onCommit, v
     const lines = parsed ? chosenIn(parsed.rows, h, picked) : []
     return (
       <span className="hunk-tools">
-        {lines.length > 0 && <button type="button" className="btn sm" data-testid="hunk-revert-lines" onClick={() => setAsking({ hunk: h, lines })}>{t('revert.lines', { n: lines.length })}</button>}
-        <button type="button" className="btn sm" data-testid="hunk-revert" onClick={() => setAsking({ hunk: h, lines: [] })}>{t('revert.hunk')}</button>
+        {canMove && lines.length > 0 && <button type="button" className="btn sm" data-testid="hunk-move-lines" onClick={() => void move(h, lines)}>{t(side === 'staged' ? 'move.unstage.lines' : 'move.stage.lines', { n: lines.length })}</button>}
+        {canMove && <button type="button" className="btn sm" data-testid="hunk-move" onClick={() => void move(h, [])}>{t(side === 'staged' ? 'move.unstage.hunk' : 'move.stage.hunk')}</button>}
+        {canRevert && lines.length > 0 && <button type="button" className="btn sm" data-testid="hunk-revert-lines" onClick={() => setAsking({ hunk: h, lines })}>{t('revert.lines', { n: lines.length })}</button>}
+        {canRevert && <button type="button" className="btn sm" data-testid="hunk-revert" onClick={() => setAsking({ hunk: h, lines: [] })}>{t('revert.hunk')}</button>}
       </span>
     )
+  }
+  const move = async (h: number, lines: number[]) => {
+    if (!parsed) return
+    const o = await writeGit(ask, 'git-do', path, view, { op: side === 'staged' ? 'unstage-lines' : 'stage-lines', file, body: hunkText(parsed.rows, h), lines })
+    if (!o.ok) { onNotice(toNotice(o)); return }
+    setPicked(new Set())
+    setAgain((n) => n + 1)
+    onChanged()
   }
   const revert = async () => {
     if (!asking || !parsed) return
@@ -85,10 +95,10 @@ export function DiffPanel({ path, ask, commit, file, stamp, onClose, onCommit, v
     return (
       <div key={i} className={`dr dl ${r.kind}${n === at && n >= 0 ? ' now' : ''}`} data-change={n >= 0 ? n : undefined} data-testid={r.kind === 'hunk' ? 'diff-hunk' : undefined}>
         {r.kind === 'hunk' ? (
-          <span className="dt span hunk-head"><span className="grow hunk-text">{r.text}</span>{canRevert && hunkTools(r.hunk)}</span>
+          <span className="dt span hunk-head"><span className="grow hunk-text">{r.text}</span>{(canRevert || canMove) && hunkTools(r.hunk)}</span>
         ) : r.kind === 'note' ? <span className="dt span">{r.text}</span> : (
           <>
-            {canRevert && (isChange(r)
+            {(canRevert || canMove) && (isChange(r)
               ? <input type="checkbox" className="dpick" data-testid="diff-pick" checked={picked.has(pickKey(r))} aria-label={t('revert.pick', { n: r.new ?? r.old ?? 0 })} onChange={() => togglePick(r)} />
               : <span />)}
             {num(r.old)}{num(r.new)}{mark(r)}<span className="dt">{r.text}</span>
@@ -99,7 +109,7 @@ export function DiffPanel({ path, ask, commit, file, stamp, onClose, onCommit, v
   }
   const splitRow = (r: ReturnType<typeof splitRows>[number], i: number) => {
     const n = startAt(i)
-    if (r.span) return <div key={i} className={`dr dl ${r.span.kind}`} data-testid={r.span.kind === 'hunk' ? 'diff-hunk' : undefined}>{r.span.kind === 'hunk' ? <span className="dt span hunk-head"><span className="grow hunk-text">{r.span.text}</span>{canRevert && hunkTools(r.span.hunk)}</span> : <span className="dt span">{r.span.text}</span>}</div>
+    if (r.span) return <div key={i} className={`dr dl ${r.span.kind}`} data-testid={r.span.kind === 'hunk' ? 'diff-hunk' : undefined}>{r.span.kind === 'hunk' ? <span className="dt span hunk-head"><span className="grow hunk-text">{r.span.text}</span>{(canRevert || canMove) && hunkTools(r.span.hunk)}</span> : <span className="dt span">{r.span.text}</span>}</div>
     return (
       <div key={i} className={`dr two${n === at && n >= 0 ? ' now' : ''}`} data-change={n >= 0 ? n : undefined}>
         <span className={`dc ${r.left ? r.left.kind === 'del' ? 'dl del' : 'dl ctx' : 'empty'}`}>{num(r.left?.old ?? null)}{mark(r.left)}<span className="dt">{r.left?.text ?? ''}</span></span>
@@ -135,7 +145,7 @@ export function DiffPanel({ path, ask, commit, file, stamp, onClose, onCommit, v
       {tab === 'diff' && err && <p className="bad" role="alert" data-testid="ws-diff-error">{t('ws.error', { reason: err })}</p>}
       {tab === 'diff' && text === null && !err && <p className="muted small" data-testid="ws-diff-loading">{t('ws.diff.loading')}</p>}
       {tab === 'diff' && parsed && (
-        <div className={`ws-diff diff-body ${mode}${canRevert && mode === 'unified' ? ' canrevert' : ''}`} data-testid="ws-diff" data-mode={mode} ref={box} tabIndex={0} aria-label={t('ws.diff.aria', { file })}>
+        <div className={`ws-diff diff-body ${mode}${(canRevert || canMove) && mode === 'unified' ? ' canrevert' : ''}`} data-testid="ws-diff" data-mode={mode} ref={box} tabIndex={0} aria-label={t('ws.diff.aria', { file })}>
           {parsed.binary && <p className="muted small" data-testid="diff-binary">{t('diff.binary')}</p>}
           {!parsed.binary && parsed.rows.length === 0 && <p className="muted small" data-testid="diff-empty">{t('ws.diff.empty')}</p>}
           {mode === 'unified' ? parsed.rows.map(unifiedRow) : split.map(splitRow)}
