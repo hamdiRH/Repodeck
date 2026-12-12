@@ -49,6 +49,8 @@ type Config struct {
 	Collections []Collection        `json:"collections,omitempty"`
 	// ScanDepth is how many folder levels below each scan folder are searched (0 means the default).
 	ScanDepth int `json:"scanDepth,omitempty"`
+	// Welcome is true once the first-run steps were finished or skipped.
+	Welcome bool `json:"welcome,omitempty"`
 }
 
 const credKey = "credential.https://github.com.username"

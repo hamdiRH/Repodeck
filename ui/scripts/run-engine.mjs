@@ -1,6 +1,6 @@
 // Builds the engine and runs it headless for the e2e tests. Keeps its input open (the engine exits when that closes).
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +20,9 @@ const origin = process.env.UI_ORIGIN || 'http://127.0.0.1:4173'
 const home = mkdtempSync(join(tmpdir(), 'repodeck-e2e-')) // the engine must not touch the real settings
 const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, XDG_CONFIG_HOME: home }
 delete env.GIT_CONFIG_COUNT
+// the first-run Welcome would cover every screen the tests look at, so these engines start with it already done
+mkdirSync(join(home, 'GitHubAccountManager'), { recursive: true })
+writeFileSync(join(home, 'GitHubAccountManager', 'config.json'), JSON.stringify({ welcome: true }))
 
 const child = spawn(bin, ['--serve', '--port', port, '--token', token, '--allow-origin', origin], { stdio: ['pipe', 'inherit', 'inherit'], env })
 child.on('exit', (code) => process.exit(code ?? 0))

@@ -6,7 +6,7 @@ import { statusOf, type GitInfo, type StatusKind } from './projects'
 import { ago } from './workspace'
 
 export type ToolId = 'git' | 'gh' | 'ssh-agent' | 'credential-helper'
-export type Tool = { id: ToolId; version: string; ok: boolean; note: string }
+export type Tool = { id: ToolId; version: string; ok: boolean; note: string; path?: string }
 export type Recent = { path: string; name: string; hash: string; author: string; email: string; subject: string; at: number }
 export type DashInfo = { tools: Tool[]; recent: Recent[] }
 export type Tone = 'ok' | 'warn' | 'bad' | 'info'
@@ -21,7 +21,7 @@ export function parseDashInfo(raw: unknown): DashInfo {
   return {
     tools: list(r.tools)
       .filter((x) => IDS.includes(x.id as ToolId))
-      .map((x) => ({ id: x.id as ToolId, version: str(x.version), ok: x.ok === true, note: str(x.note) })),
+      .map((x) => ({ id: x.id as ToolId, version: str(x.version), ok: x.ok === true, note: str(x.note), path: str(x.path) })),
     recent: list(r.recent)
       .filter((x) => str(x.hash) !== '')
       .map((x) => ({ path: str(x.path), name: str(x.name), hash: str(x.hash), author: str(x.author), email: str(x.email), subject: str(x.subject), at: typeof x.at === 'number' ? x.at : 0 })),

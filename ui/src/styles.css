@@ -450,3 +450,34 @@ ul.plain { list-style: none; margin: 6px 0 0; padding: 0; }
 .set-row .seg .btn:last-child { border-radius: 0 var(--radius-2) var(--radius-2) 0; }
 .set-row .seg .btn[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
 @media (max-width: 1000px) { .set-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Welcome, first run (board: Welcome) */
+.wel { flex: 1; display: grid; grid-template-columns: 520px minmax(0, 1fr); min-height: 0; }
+.wel-side { background: linear-gradient(160deg, #2A1670 0%, #4A2FD0 45%, #1593B5 100%); color: #fff; padding: 56px 48px; display: flex; flex-direction: column; gap: 20px; overflow: hidden; }
+.wel-big { font: 700 44px/1.05 var(--font-title); letter-spacing: -.03em; }
+.wel-tag { font-size: 17px; max-width: 380px; opacity: .95; }
+.wel-main { padding: 40px 64px; display: flex; flex-direction: column; gap: 20px; min-width: 0; overflow: auto; }
+.wel-steps { display: flex; gap: 20px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+.wel-step { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--muted); }
+.wel-step i { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border-strong); display: flex; align-items: center; justify-content: center; font: 500 12.5px var(--font-mono, monospace); font-style: normal; }
+.wel-step.on { color: var(--text); font-weight: 600; }
+.wel-step.on i { background: var(--primary); border-color: var(--primary); color: #fff; }
+.wel-step.done i { background: var(--success-bg); border-color: var(--success); color: var(--success); }
+.wel-body { display: flex; flex-direction: column; gap: 18px; }
+.wel-body h1 { margin: 0; font: 600 30px var(--font-title); letter-spacing: -.02em; }
+.wel-body p { margin: 4px 0 0; }
+.wel-checks { display: flex; flex-direction: column; gap: 10px; }
+.wel-chk { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); }
+.wel-chk-t { flex: 1; min-width: 0; }
+.wel-ic { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+.wel-chk.ok .wel-ic { background: var(--success-bg); color: var(--success); }
+.wel-chk.warn .wel-ic { background: var(--warning-bg); color: var(--warning); }
+.wel-chk.bad .wel-ic { background: var(--danger-bg); color: var(--danger); }
+.wel-chk a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.wel-private { display: flex; gap: 14px; align-items: flex-start; }
+.wel-check-box { gap: 10px; font-size: 13.5px; }
+.wel-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wel-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.wel-foot { gap: 10px; margin-top: 8px; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+@media (max-width: 1200px) { .wel { grid-template-columns: 360px minmax(0, 1fr); } .wel-main { padding: 32px 36px; } }
