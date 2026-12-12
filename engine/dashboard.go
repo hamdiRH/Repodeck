@@ -20,7 +20,8 @@ type Tool struct {
 	ID      string `json:"id"`      // git, gh, ssh-agent, credential-helper
 	Version string `json:"version"` // x.y.z when the tool says one
 	OK      bool   `json:"ok"`
-	Note    string `json:"note"` // a short fact: "not installed", "2 keys", "no keys", "not running", the helper name
+	Note    string `json:"note"`           // a short fact: "not installed", "2 keys", "no keys", "not running", the helper name
+	Path    string `json:"path,omitempty"` // where the program was found (git and gh)
 }
 
 type Recent struct {
@@ -66,14 +67,15 @@ func agentState(out string, err error) (ok bool, note string) {
 func toolInfo() []Tool {
 	tools := []Tool{}
 	if out, err := run(10*time.Second, "git", "--version"); err == nil {
-		tools = append(tools, Tool{ID: "git", Version: parseToolVersion(out), OK: true})
+		p, _ := exec.LookPath("git")
+		tools = append(tools, Tool{ID: "git", Version: parseToolVersion(out), OK: true, Path: p})
 	} else {
 		tools = append(tools, Tool{ID: "git", Note: "not installed"})
 	}
-	if _, err := exec.LookPath("gh"); err != nil {
+	if ghPath, err := exec.LookPath("gh"); err != nil {
 		tools = append(tools, Tool{ID: "gh", Note: "not installed"})
 	} else if out, err := run(10*time.Second, "gh", "--version"); err == nil {
-		tools = append(tools, Tool{ID: "gh", Version: parseToolVersion(out), OK: true})
+		tools = append(tools, Tool{ID: "gh", Version: parseToolVersion(out), OK: true, Path: ghPath})
 	} else {
 		tools = append(tools, Tool{ID: "gh", Note: "not working"})
 	}
