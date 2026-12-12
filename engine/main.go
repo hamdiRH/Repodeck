@@ -402,6 +402,9 @@ func slow(name string, q request) (map[string]any, error) {
 		}
 		return gitAction(name, q.Path, q.Git)
 	}
+	if name == "dashboard-info" {
+		return dashboardInfo(c.Repos), nil
+	}
 	if name == "git-status" {
 		list := c.Repos
 		if q.Path != "" {
@@ -703,7 +706,7 @@ func handler(host, token string, quit func()) http.Handler {
 				res, err = updateCheck(r.Context(), q)
 			case "update-download":
 				res, err = updateDownload(r.Context(), q)
-			case "login", "logout", "verify", "gh-login", "gh-logout", "status", "git-status", "git-view", "git-info", "git-diff", "git-commit", "git-sync", "git-branch", "git-discard", "git-patch", "git-undo", "git-query", "git-do", "git-run", "git-output", "git-stop", "terminal", "open", "clone", "keygen", "test-ssh", "test-repo", "all-sync", "no-reply", "repo-list":
+			case "login", "logout", "verify", "gh-login", "gh-logout", "status", "git-status", "git-view", "git-info", "git-diff", "git-commit", "git-sync", "git-branch", "git-discard", "git-patch", "git-undo", "git-query", "git-do", "git-run", "git-output", "git-stop", "terminal", "open", "clone", "keygen", "test-ssh", "test-repo", "all-sync", "no-reply", "repo-list", "dashboard-info":
 				res, err = slow(name, q)
 			default:
 				res, err = action(name, q)
