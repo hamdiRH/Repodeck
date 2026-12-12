@@ -7,7 +7,7 @@ import type { UpdateState } from '../../src/api/update'
 
 const p = (name: string, o: Partial<Project> = {}): Project => ({ path: `C:\\code\\${name}`, name, github: `bob/${name}`, ssh: false, account: '', warnings: [], missing: false, ...o })
 const g = (o: Partial<GitInfo> = {}): GitInfo => ({ branch: 'main', changed: 0, ahead: 0, behind: 0, upstream: true, error: false, ...o })
-const state = (projects: Project[], o: Partial<AppState> = {}): AppState => ({ accounts: [{ id: 'a1', label: 'P', username: 'Bob', name: '', email: '', sshKey: '', color: '' }], rules: [], projects, folders: [], favorites: [], tags: {}, collections: [], defaultAccount: 'a1', warning: '', theme: '', view: '', lang: '', tab: '', cloneDir: '', scanDepth: 5, autostart: false, welcome: true, terminal: '', cmderPath: '', version: '', buildId: '', channel: '', ...o })
+const state = (projects: Project[], o: Partial<AppState> = {}): AppState => ({ accounts: [{ id: 'a1', label: 'P', username: 'Bob', name: '', email: '', sshKey: '', color: '' }], rules: [], projects, folders: [], favorites: [], tags: {}, collections: [], defaultAccount: 'a1', warning: '', theme: '', view: '', lang: '', tab: '', cloneDir: '', scanDepth: 5, autostart: false, welcome: true, trayKeep: true, tray: false, terminal: '', cmderPath: '', version: '', buildId: '', channel: '', ...o })
 const key = (x: Project) => x.path
 
 test('the engine answer is cleaned: unknown tools and commits without a hash are dropped, odd values become safe ones', () => {

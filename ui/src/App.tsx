@@ -8,6 +8,7 @@ import { WorkspacePage } from './components/WorkspacePage'
 import { DashboardPage } from './components/DashboardPage'
 import { WelcomePage } from './components/WelcomePage'
 import { shouldWelcome } from './welcome'
+import { keepInTray, sendKeepInTray } from './tray'
 import { SettingsPage } from './components/SettingsPage'
 import { NAV, pageFromHash, type PageId } from './nav'
 import { activeAccount, loadSide, saveSide, toggleSide, type SideState } from './sidebar'
@@ -41,6 +42,8 @@ export function App() {
     q.addEventListener('change', on)
     return () => q!.removeEventListener('change', on)
   }, [])
+  const keep = keepInTray(data.state)
+  useEffect(() => { void sendKeepInTray(keep) }, [keep])
   const choosePref = useCallback((next: ThemePref) => { saveTheme(next); setPref(next) }, [])
   useEffect(() => {
     const onHash = () => setHash(window.location.hash)
