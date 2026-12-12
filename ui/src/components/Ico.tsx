@@ -12,6 +12,7 @@ const PATHS: Record<string, string> = {
   pr: 'M6 3a2 2 0 1 0 0 .01M6 21a2 2 0 1 0 0-.01M6 5v14M18 21a2 2 0 1 0 0-.01M18 19V9a4 4 0 0 0-4-4h-2m0 0 2.5-2.5M12 5l2.5 2.5',
   patch: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7',
   refresh: 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5',
+  home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   caret: 'M6 9l6 6 6-6',
 }
 

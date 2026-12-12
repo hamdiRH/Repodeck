@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { NavItem } from '../nav'
 import { parseState, type AppState } from '../api/state'
 import { accountViews, type AccountView } from '../accounts'
@@ -9,13 +9,21 @@ import { t, tn } from '../i18n'
 import { Avatar } from './Avatar'
 import { PageHead } from './Page'
 import { AddAccountDialog } from './AddAccountDialog'
+import { doFromHash } from '../dashboard'
 import { RemoveAccountDialog } from './RemoveAccountDialog'
 
-type Props = { item: NavItem; connected: boolean; state: AppState | null; error: string; ask: (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>; refresh: () => Promise<void> }
+type Props = { item: NavItem; connected: boolean; state: AppState | null; error: string; ask: (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>; refresh: () => Promise<void>; hash?: string }
 
 /** The Accounts screen: the list of accounts, or the empty state, and the Add account dialog. */
-export function AccountsPage({ item, connected, state, error, ask, refresh }: Props) {
+export function AccountsPage({ item, connected, state, error, ask, refresh, hash = '' }: Props) {
   const [adding, setAdding] = useState(false)
+  // The Dashboard's Add account arrives as #/accounts?do=add: open the window once, then clear the address.
+  const wanted = doFromHash(hash)
+  useEffect(() => {
+    if (wanted !== 'add' || !state) return
+    setAdding(true)
+    if (typeof history !== 'undefined') history.replaceState(null, '', '#/accounts')
+  }, [wanted, !!state])
   const [removing, setRemoving] = useState<AccountView | null>(null)
 
   /** Saves the new account, then (if asked) makes it the default. The list is reloaded even when the second step fails. */
