@@ -6,25 +6,37 @@ import { AccountsPage } from './components/AccountsPage'
 import { ProjectsPage } from './components/ProjectsPage'
 import { WorkspacePage } from './components/WorkspacePage'
 import { DashboardPage } from './components/DashboardPage'
+import { SettingsPage } from './components/SettingsPage'
 import { NAV, pageFromHash, type PageId } from './nav'
 import { activeAccount, loadSide, saveSide, toggleSide, type SideState } from './sidebar'
 import { pathFromHash } from './workspace'
-import { applyTheme, loadTheme, saveTheme, type Theme } from './theme'
+import { applyTheme, loadThemePref, resolveTheme, saveTheme, systemPrefersDark, type Theme, type ThemePref } from './theme'
 import { useEngine } from './useEngine'
 import { useAppState } from './useAppState'
 import { useUpdate } from './useUpdate'
 import { AvatarSource } from './components/Avatar'
 
 export function App() {
-  const [theme, setTheme] = useState<Theme>(loadTheme)
+  const [pref, setPref] = useState<ThemePref>(loadThemePref)
+  const [systemDark, setSystemDark] = useState(systemPrefersDark)
+  const theme: Theme = resolveTheme(pref, systemDark)
   const [side, setSide] = useState<SideState>(loadSide)
   const [hash, setHash] = useState(() => window.location.hash)
   const page = pageFromHash(hash)
   const { status, buildId } = useEngine()
   const data = useAppState(status)
-  const { state: update, apply: applyUpdate } = useUpdate(status)
+  const { state: update, apply: applyUpdate, check: checkUpdate } = useUpdate(status)
 
   useEffect(() => { applyTheme(theme) }, [theme])
+  useEffect(() => {
+    // follows Windows while "System" is chosen
+    let q: MediaQueryList | null = null
+    try { q = window.matchMedia('(prefers-color-scheme: dark)') } catch { return }
+    const on = () => setSystemDark(q!.matches)
+    q.addEventListener('change', on)
+    return () => q!.removeEventListener('change', on)
+  }, [])
+  const choosePref = useCallback((next: ThemePref) => { saveTheme(next); setPref(next) }, [])
   useEffect(() => {
     const onHash = () => setHash(window.location.hash)
     window.addEventListener('hashchange', onHash)
@@ -40,12 +52,10 @@ export function App() {
     })
   }, [])
   const toggleTheme = useCallback(() => {
-    setTheme((t) => {
-      const next: Theme = t === 'dark' ? 'light' : 'dark'
-      saveTheme(next)
-      return next
-    })
-  }, [])
+    const next: ThemePref = theme === 'dark' ? 'light' : 'dark'
+    saveTheme(next)
+    setPref(next)
+  }, [theme])
 
   const account = activeAccount(data.state, page === 'workspace' ? pathFromHash(hash) : '')
   const item = NAV.find((n) => n.id === page) ?? NAV[0]!
@@ -57,7 +67,7 @@ export function App() {
       <TitleBar buildId={buildId} />
       <div className="body">
         <Sidebar side={side} onToggleSide={toggleSide2} page={page} onNavigate={navigate} theme={theme} onToggleTheme={toggleTheme} engine={status} account={account} update={update} onUpdate={applyUpdate} />
-        <main className="main" data-page={page} data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}>{item.id === 'dashboard' ? <DashboardPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} update={update} /> : item.id === 'projects' ? <ProjectsPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} refresh={data.refresh} hash={hash} /> : item.id === 'workspace' ? <WorkspacePage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} hash={hash} /> : item.id === 'accounts' ? <AccountsPage item={item} connected={status.kind === 'connected'} state={data.state} error={data.error} ask={data.ask} refresh={data.refresh} hash={hash} /> : <Page item={item} />}</main>
+        <main className="main" data-page={page} data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}>{item.id === 'dashboard' ? <DashboardPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} update={update} /> : item.id === 'projects' ? <ProjectsPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} refresh={data.refresh} hash={hash} /> : item.id === 'workspace' ? <WorkspacePage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} hash={hash} /> : item.id === 'accounts' ? <AccountsPage item={item} connected={status.kind === 'connected'} state={data.state} error={data.error} ask={data.ask} refresh={data.refresh} hash={hash} /> : item.id === 'settings' ? <SettingsPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} refresh={data.refresh} pref={pref} onPref={choosePref} update={update} onCheck={checkUpdate} onApply={applyUpdate} /> : <Page item={item} />}</main>
       </div>
     </div>
     </AvatarSource.Provider>

@@ -43,6 +43,8 @@ test('typing a path in the chooser works, a wrong path shows a message, Escape c
   await open(page, 'projects')
   await page.getByTestId('open-clone').click()
   await page.getByTestId('clone-browse').click()
+  // wait for the first listing: it rewrites the path box when it arrives, which on a slow runner raced with fill()
+  await expect(page.getByTestId('browse-list')).toHaveAttribute('aria-busy', 'false')
   await page.getByTestId('browse-path').fill(join(root, 'missing'))
   await page.getByTestId('browse-go').click()
   await expect(page.getByTestId('browse-error')).toContainText('folder not found')
