@@ -141,11 +141,11 @@ func autostart() bool {
 func setAutostart(on bool) error {
 	args := []string{"delete", runKey, "/v", "GitHubAccountManager", "/f"}
 	if on {
-		exe, err := os.Executable()
+		exe, err := autostartExe()
 		if err != nil {
 			return err
 		}
-		args = []string{"add", runKey, "/v", "GitHubAccountManager", "/t", "REG_SZ", "/d", `"` + exe + `" --tray`, "/f"}
+		args = []string{"add", runKey, "/v", "GitHubAccountManager", "/t", "REG_SZ", "/d", autostartCommand(exe), "/f"}
 	} else if !autostart() {
 		return nil
 	}

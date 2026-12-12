@@ -76,6 +76,11 @@ export function SettingsPage({ item, connected, state, ask, refresh, pref, onPre
                 onChange={(e: { target: { checked: boolean } }) => void change('autostart', 'autostart', { all: e.target.checked })} />
             </div>
             <div className="set-row">
+              <div className="set-t"><div id="set-tray-l">{t('set.tray')}</div><div className="set-d">{t(state.tray ? 'set.tray.d' : 'set.tray.none')}</div></div>
+              <input type="checkbox" role="switch" className="sw" data-testid="set-tray" aria-labelledby="set-tray-l" checked={state.trayKeep} disabled={busy === 'tray' || !state.tray}
+                onChange={(e: { target: { checked: boolean } }) => void change('tray', 'tray-keep', { all: e.target.checked })} />
+            </div>
+            <div className="set-row">
               <div className="set-t"><div id="set-term-l">{t('set.terminal')}</div><div className="set-d">{t('set.terminal.d')}</div></div>
               <select className="sel" data-testid="set-terminal" aria-labelledby="set-term-l" value={terminal} disabled={busy === 'terminal'}
                 onChange={(e: { target: { value: string } }) => void change('terminal', 'terminal-choice', { terminal: e.target.value, cmderPath: needsCmderPath(e.target.value) ? cmder : '' })}>

@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod engine;
+mod tray;
 mod updater;
 
 use std::path::PathBuf;
@@ -19,6 +20,12 @@ fn engine_info(state: tauri::State<'_, engine::EngineState>) -> Result<String, S
         Ok(e) => Ok(e.info_json(updater::install_kind())),
         Err(message) => Err(message.clone()),
     }
+}
+
+/// The window says whether closing it should keep Repodeck running in the tray (Settings, and only when the tray icon exists).
+#[tauri::command]
+fn set_keep_in_tray(on: bool) {
+    tray::set_keep_in_tray(on);
 }
 
 /// The window asks for this after the engine has downloaded and verified an update (see ui/src/api/update.ts).
@@ -69,7 +76,7 @@ const READY_TIMEOUT: Duration = Duration::from_secs(10);
 #[cfg(not(feature = "embed-engine"))]
 fn start_engine(exe: &std::path::Path) -> Result<engine::Engine, String> {
     startup_log("mode: installed");
-    engine::Engine::start(&engine::engine_path(exe), READY_TIMEOUT, None)
+    engine::Engine::start(&engine::engine_path(exe), READY_TIMEOUT, None, Some(exe))
 }
 
 /// Portable build: the engine is unpacked into Repodeck-data next to the program, and all settings go there.
@@ -84,7 +91,7 @@ fn start_engine(exe: &std::path::Path) -> Result<engine::Engine, String> {
     }
     startup_log(&format!("mode: portable, data folder: {}", data.display()));
     let engine_file = engine::extract_embedded(EMBEDDED_ENGINE, &data.join("engine"))?;
-    engine::Engine::start(&engine_file, READY_TIMEOUT, Some(&data))
+    engine::Engine::start(&engine_file, READY_TIMEOUT, Some(&data), Some(exe))
 }
 
 fn main() {
@@ -105,7 +112,43 @@ fn main() {
 
     tauri::Builder::default()
         .manage(engine::EngineState(Mutex::new(started)))
-        .invoke_handler(tauri::generate_handler![engine_info, install_update])
+        .invoke_handler(tauri::generate_handler![engine_info, install_update, set_keep_in_tray])
+        .on_window_event(|window, event| {
+            // Closing the window keeps the app in the tray when Settings says so; Quit in the tray ends everything.
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if tray::keep_in_tray() {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+        .setup(|app| {
+            use tauri::Manager;
+            // The window starts hidden (tauri.conf.json) so that "start with Windows" shows nothing but the tray icon.
+            if let Some(window) = app.get_webview_window("main") {
+                if !tray::should_start_hidden(std::env::args()) {
+                    let _ = window.show();
+                }
+            }
+            // Quit in the tray ends the engine on purpose; the app ends with it.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_millis(500));
+                let state = handle.state::<engine::EngineState>();
+                let quit = match state.0.lock() {
+                    Ok(mut guard) => match &mut *guard {
+                        Ok(engine) => engine.quit_by_tray(),
+                        Err(_) => false,
+                    },
+                    Err(_) => false,
+                };
+                if quit {
+                    handle.exit(0);
+                    return;
+                }
+            });
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running Repodeck");
 }

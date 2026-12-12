@@ -99,23 +99,38 @@ func firstInstance() bool {
 	return err != syscall.Errno(183) // ERROR_ALREADY_EXISTS
 }
 
-// focusWindow brings an already open window to the front.
-func focusWindow() bool {
-	h, _, _ := findWindow.Call(0, uintptr(unsafe.Pointer(text("GitHub Account Manager"))))
+// focusTitled brings the window with this title to the front. A window that was hidden (closed to the tray) is shown again.
+func focusTitled(title string) bool {
+	h, _, _ := findWindow.Call(0, uintptr(unsafe.Pointer(text(title))))
 	if h == 0 {
 		return false
 	}
 	if min, _, _ := isIconic.Call(h); min != 0 {
 		showWindow.Call(h, 9) // SW_RESTORE
+	} else {
+		showWindow.Call(h, 5) // SW_SHOW
 	}
 	setForeground.Call(h)
 	return true
 }
 
+// focusWindow brings the old Edge window to the front.
+func focusWindow() bool { return focusTitled("GitHub Account Manager") }
+
+// focusApp brings the Repodeck window to the front, even when it was hidden.
+func focusApp() bool { return focusTitled(appWindowTitle) }
+
 func showMenu(wnd uintptr, open, quit func()) {
-	items, rtl := trayMenu(open, quit, func(err error) {
-		messageBox.Call(0, uintptr(unsafe.Pointer(text(err.Error()))), uintptr(unsafe.Pointer(text("GitHub Account Manager"))), 0x10)
-	})
+	fail := func(err error) {
+		messageBox.Call(0, uintptr(unsafe.Pointer(text(err.Error()))), uintptr(unsafe.Pointer(text(trayTitle()))), 0x10)
+	}
+	var items []trayItem
+	var rtl bool
+	if nativeMode.Load() {
+		items, rtl = nativeTrayMenu(open, quit, fail)
+	} else {
+		items, rtl = trayMenu(open, quit, fail)
+	}
 	menu, _, _ := createMenu.Call()
 	if menu == 0 {
 		return
@@ -127,6 +142,9 @@ func showMenu(wnd uintptr, open, quit func()) {
 			flags, label = 0x800, 0 // separator
 		} else if it.Checked {
 			flags = 0x8
+		}
+		if it.Disabled {
+			flags |= 0x3 // MF_GRAYED | MF_DISABLED
 		}
 		appendMenu.Call(menu, flags, uintptr(i+1), label)
 	}
@@ -173,11 +191,10 @@ func startTray(open, quit func()) bool {
 		registerClass.Call(uintptr(unsafe.Pointer(&class)))
 		wnd, _, _ := createWindow.Call(0, uintptr(unsafe.Pointer(class.className)), uintptr(unsafe.Pointer(class.className)),
 			0, 0, 0, 0, 0, 0, 0, instance, 0)
-		bits := iconPNG()
-		icon, _, _ := iconFromBits.Call(uintptr(unsafe.Pointer(&bits[0])), uintptr(len(bits)), 1, 0x00030000, 32, 32, 0)
+		icon := trayIcon(false)
 		tray = notifyData{wnd: wnd, id: 1, flags: 0x1 | 0x2 | 0x4, callback: trayCallback, icon: icon}
 		tray.size = uint32(unsafe.Sizeof(tray))
-		tip, _ := syscall.UTF16FromString("GitHub Account Manager " + version)
+		tip, _ := syscall.UTF16FromString(trayTitle() + " " + version)
 		copy(tray.tip[:], tip)
 		ok := uintptr(0)
 		if wnd != 0 && icon != 0 {
@@ -198,6 +215,32 @@ func startTray(open, quit func()) bool {
 		}
 	}()
 	return <-ready
+}
+
+// trayIcon builds (once) and returns the icon handle, plain or with the alert dot.
+func trayIcon(alert bool) uintptr {
+	i := 0
+	if alert {
+		i = 1
+	}
+	if icons[i] == 0 {
+		bits := iconPNG(alert)
+		icons[i], _, _ = iconFromBits.Call(uintptr(unsafe.Pointer(&bits[0])), uintptr(len(bits)), 1, 0x00030000, 32, 32, 0)
+	}
+	return icons[i]
+}
+
+var icons [2]uintptr
+
+// setTrayAlert shows or hides the small dot on the icon.
+func setTrayAlert(on bool) {
+	if tray.wnd == 0 {
+		return
+	}
+	if icon := trayIcon(on); icon != 0 {
+		tray.icon = icon
+		notifyIcon.Call(1, uintptr(unsafe.Pointer(&tray))) // NIM_MODIFY
+	}
 }
 
 func removeTray() {
