@@ -5,6 +5,7 @@ import { Page } from './components/Page'
 import { AccountsPage } from './components/AccountsPage'
 import { ProjectsPage } from './components/ProjectsPage'
 import { WorkspacePage } from './components/WorkspacePage'
+import { DashboardPage } from './components/DashboardPage'
 import { NAV, pageFromHash, type PageId } from './nav'
 import { activeAccount, loadSide, saveSide, toggleSide, type SideState } from './sidebar'
 import { pathFromHash } from './workspace'
@@ -56,7 +57,7 @@ export function App() {
       <TitleBar buildId={buildId} />
       <div className="body">
         <Sidebar side={side} onToggleSide={toggleSide2} page={page} onNavigate={navigate} theme={theme} onToggleTheme={toggleTheme} engine={status} account={account} update={update} onUpdate={applyUpdate} />
-        <main className="main" data-page={page} data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}>{item.id === 'projects' ? <ProjectsPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} refresh={data.refresh} /> : item.id === 'workspace' ? <WorkspacePage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} hash={hash} /> : item.id === 'accounts' ? <AccountsPage item={item} connected={status.kind === 'connected'} state={data.state} error={data.error} ask={data.ask} refresh={data.refresh} /> : <Page item={item} />}</main>
+        <main className="main" data-page={page} data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}>{item.id === 'dashboard' ? <DashboardPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} update={update} /> : item.id === 'projects' ? <ProjectsPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} refresh={data.refresh} hash={hash} /> : item.id === 'workspace' ? <WorkspacePage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} hash={hash} /> : item.id === 'accounts' ? <AccountsPage item={item} connected={status.kind === 'connected'} state={data.state} error={data.error} ask={data.ask} refresh={data.refresh} hash={hash} /> : <Page item={item} />}</main>
       </div>
     </div>
     </AvatarSource.Provider>

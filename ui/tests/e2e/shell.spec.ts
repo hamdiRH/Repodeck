@@ -54,14 +54,14 @@ test('theme switches, applies the colours and is remembered', async ({ page }) =
 test('sidebar navigation changes the page and marks the current item', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard')
   for (const [label, sprint] of [['Projects', 'Sprint 4'], ['Git workspace', 'Sprint 5'], ['Accounts', 'Sprint 4'], ['Settings', 'Sprint 6'], ['Extensions', 'After 1.0'], ['About', 'Sprint 3']] as const) {
-    await page.getByRole('button', { name: label }).click()
+    await page.getByRole('button', { name: label, exact: true }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(label)
-    await expect(page.getByRole('button', { name: label })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-current', 'page')
     // Accounts, Projects and Git workspace are real screens now, so they have no "Planned" pill
     if (label === 'Accounts' || label === 'Projects' || label === 'Git workspace') await expect(page.getByTestId('planned')).toHaveCount(0)
     else await expect(page.getByTestId('planned')).toContainText(sprint)
   }
-  await expect(page.getByRole('button', { name: 'Dashboard' })).not.toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('button', { name: 'Dashboard', exact: true })).not.toHaveAttribute('aria-current', 'page')
 })
 
 test('the page is kept in the address, so reload stays on it', async ({ page }) => {
@@ -71,9 +71,9 @@ test('the page is kept in the address, so reload stays on it', async ({ page }) 
 })
 
 test('keyboard: Tab reaches the navigation and Enter opens a page', async ({ page }) => {
-  await page.getByRole('button', { name: 'Dashboard' }).focus()
+  await page.getByRole('button', { name: 'Dashboard', exact: true }).focus()
   await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: 'Projects' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Projects', exact: true })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Projects')
 })
@@ -139,10 +139,10 @@ test('the menu closes to icons, keeps working, and the choice is remembered', as
   await expect(page.getByTestId('sidebar-toggle')).toHaveAttribute('aria-expanded', 'false')
   await expect.poll(async () => (await side.boundingBox())!.width).toBeLessThan(wide / 2)
   // icons still work and keep their names
-  await page.getByRole('button', { name: 'Projects' }).click()
+  await page.getByRole('button', { name: 'Projects', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Projects')
-  await expect(page.getByRole('button', { name: 'Projects' })).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('button', { name: 'Projects' })).toHaveAttribute('title', 'Projects')
+  await expect(page.getByRole('button', { name: 'Projects', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('button', { name: 'Projects', exact: true })).toHaveAttribute('title', 'Projects')
   await page.reload()
   await expect(side).toHaveAttribute('data-side', 'closed')
   await page.getByTestId('sidebar-toggle').click()

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { NavItem } from '../nav'
 import type { AppState, Project } from '../api/state'
 import { t, tn } from '../i18n'
@@ -12,14 +12,15 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { PageHead } from './Page'
 import { ProjectEditDialog } from './ProjectEditDialog'
 import { ScanDialog } from './ScanDialog'
+import { doFromHash } from '../dashboard'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
-type Props = { item: NavItem; connected: boolean; state: AppState | null; ask: Ask; refresh: () => Promise<void> }
+type Props = { item: NavItem; connected: boolean; state: AppState | null; ask: Ask; refresh: () => Promise<void>; hash?: string }
 
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** The Projects screen: scan, search and filters, and the list with status, account, tags and favourites. */
-export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
+export function ProjectsPage({ item, connected, state, ask, refresh, hash = ''}: Props) {
   const [scanning, setScanning] = useState(false)
   const [cloning, setCloning] = useState(false)
   const [last, setLast] = useState<ScanResult | null>(null)
@@ -27,6 +28,14 @@ export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
   const [editing, setEditing] = useState<Project | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [problem, setProblem] = useState('')
+  // The Dashboard's quick actions arrive as #/projects?do=clone or ?do=scan: open that window once, then clear the address.
+  const wanted = doFromHash(hash)
+  useEffect(() => {
+    if (!wanted || !state) return
+    if (wanted === 'clone') setCloning(true)
+    if (wanted === 'scan') setScanning(true)
+    if (typeof history !== 'undefined') history.replaceState(null, '', '#/projects')
+  }, [wanted, !!state])
   const status = useGitStatus(state ? state.projects.map((p) => p.path) : null, ask)
 
   const shown = useMemo(() => (state ? visibleProjects(state, status.git, filters) : []), [state, status.git, filters])
