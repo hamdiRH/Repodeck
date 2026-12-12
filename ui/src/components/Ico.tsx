@@ -14,12 +14,13 @@ const PATHS: Record<string, string> = {
   refresh: 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5',
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   caret: 'M6 9l6 6 6-6',
+  lock: 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z',
 }
 
 /** A small line icon. It carries no text, so the button's own label stays what names it. */
-export function Ico({ name }: { name: keyof typeof PATHS | string }) {
+export function Ico({ name, size = 18 }: { name: keyof typeof PATHS | string; size?: number }) {
   return (
-    <svg className="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="ico" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={PATHS[name] ?? PATHS.caret} />
     </svg>
   )

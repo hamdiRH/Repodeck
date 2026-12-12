@@ -3,7 +3,7 @@ import type { EngineStatus } from './useEngine'
 import { applyUpdate, CHECK_EVERY_MS, checkForUpdate, getInvoke, type UpdateState } from './api/update'
 
 /** Checks for an update when the engine is up, then every 24 hours. Only in the desktop window (it knows the install kind). */
-export function useUpdate(status: EngineStatus): { state: UpdateState; apply: () => void } {
+export function useUpdate(status: EngineStatus): { state: UpdateState; apply: () => void; check: () => void } {
   const [state, setState] = useState<UpdateState>({ step: 'idle' })
   const busy = useRef(false)
   const engine = status.kind === 'connected' ? status.engine : null
@@ -33,5 +33,13 @@ export function useUpdate(status: EngineStatus): { state: UpdateState; apply: ()
     })
   }, [engine, kind, state])
 
-  return { state, apply }
+  /** The "Check now" button. Shows "checking" first, and never replaces the card while an update is being installed. */
+  const check = useCallback(() => {
+    if (busy.current) return
+    if (!engine || !kind) { setState({ step: 'off', reason: 'Updates are only checked from the Repodeck window.' }); return }
+    setState({ step: 'checking' })
+    void checkForUpdate(engine, kind).then((next) => { if (!busy.current) setState(next) })
+  }, [engine, kind])
+
+  return { state, apply, check }
 }

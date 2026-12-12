@@ -25,6 +25,8 @@ export type AppState = {
   cloneDir: string
   scanDepth: number
   autostart: boolean
+  terminal: string
+  cmderPath: string
   version: string
   buildId: string
   channel: string
@@ -57,6 +59,8 @@ export function parseState(raw: unknown): AppState {
     cloneDir: str(r.cloneDir),
     scanDepth: typeof r.scanDepth === 'number' && r.scanDepth > 0 ? Math.floor(r.scanDepth) : 5,
     autostart: r.autostart === true,
+    terminal: str(r.terminal),
+    cmderPath: str(r.cmderPath),
     version: str(r.version),
     buildId: str(r.buildId),
     channel: str(r.channel),
