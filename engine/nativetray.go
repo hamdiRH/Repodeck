@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -36,16 +38,23 @@ func trayTitle() string {
 // keepTray: closing the window keeps Repodeck in the tray. On unless the person switched it off.
 func keepTray(c Config) bool { return c.KeepTray == nil || *c.KeepTray }
 
-type trayText struct{ open, sync, behind, quit string }
+type trayText struct{ open, sync, behind, quit, pause, update string }
 
 var trayTexts = map[string]trayText{
-	"en": {"Open Repodeck", "Sync all projects", "%d behind", "Quit"},
-	"fr": {"Ouvrir Repodeck", "Synchroniser tous les projets", "%d en retard", "Quitter"},
-	"ar": {"فتح Repodeck", "مزامنة كل المشاريع", "%d متأخر", "إنهاء"},
+	"en": {"Open Repodeck", "Sync all projects", "%d behind", "Quit", "Pause notifications", "Update %s ready"},
+	"fr": {"Ouvrir Repodeck", "Synchroniser tous les projets", "%d en retard", "Quitter", "Suspendre les notifications", "Mise à jour %s prête"},
+	"ar": {"فتح Repodeck", "مزامنة كل المشاريع", "%d متأخر", "إنهاء", "إيقاف الإشعارات مؤقتًا", "التحديث %s جاهز"},
 }
 
 // trayModel is the menu as data: Repodeck and its version, the accounts (the default one checked), Open, Sync all with the number behind, Quit.
-func trayModel(c Config, def string, behind int, open, quit, sync func(), pick func(id string)) (items []trayItem, rtl bool) {
+// notes is what the notices add to the menu: the pause switch and a ready update.
+type trayNotes struct {
+	paused bool
+	update string // version of an update that is ready, or ""
+	toggle func() // switch the pause
+}
+
+func trayModel(c Config, def string, behind int, notes trayNotes, open, quit, sync func(), pick func(id string)) (items []trayItem, rtl bool) {
 	words, ok := trayTexts[c.Lang]
 	if !ok {
 		words = trayTexts["en"]
@@ -62,7 +71,15 @@ func trayModel(c Config, def string, behind int, open, quit, sync func(), pick f
 	if behind > 0 {
 		syncLabel += "  (" + fmt.Sprintf(words.behind, behind) + ")"
 	}
-	items = append(items, trayItem{Label: words.open, Action: open}, trayItem{Label: syncLabel, Action: sync}, trayItem{}, trayItem{Label: words.quit, Action: quit})
+	items = append(items, trayItem{Label: words.open, Action: open}, trayItem{Label: syncLabel, Action: sync})
+	if notes.update != "" {
+		items = append(items, trayItem{Label: fmt.Sprintf(words.update, notes.update), Action: open})
+	}
+	toggle := notes.toggle
+	if toggle == nil {
+		toggle = func() {}
+	}
+	items = append(items, trayItem{}, trayItem{Label: words.pause, Checked: notes.paused, Action: toggle}, trayItem{}, trayItem{Label: words.quit, Action: quit})
 	return items, c.Lang == "ar"
 }
 
@@ -72,7 +89,12 @@ func nativeTrayMenu(open, quit func(), fail func(error)) ([]trayItem, bool) {
 	c, _ := loadConfig()
 	mu.Unlock()
 	def, _ := get("", "ghmanager.account")
-	return trayModel(c, def, int(behindCount.Load()), open, quit, func() { syncFromTray(fail) }, func(id string) {
+	notes := trayNotes{paused: noticesPaused(), update: unreadUpdate(), toggle: func() {
+		if err := setNoticesPaused(!noticesPaused()); err != nil {
+			fail(err)
+		}
+	}}
+	return trayModel(c, def, int(behindCount.Load()), notes, open, quit, func() { syncFromTray(fail) }, func(id string) {
 		if _, err := action("default", request{ID: id}); err != nil {
 			fail(err)
 		}
@@ -92,6 +114,18 @@ func syncFromTray(fail func(error)) {
 	refreshBehind()
 }
 
+// behindNames are the folder names of the projects that are behind their remote.
+func behindNames(st map[string]GitStatus) []string {
+	var out []string
+	for p, s := range st {
+		if !s.Error && s.Upstream && s.Behind > 0 {
+			out = append(out, filepath.Base(p))
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // countBehind is how many of these projects are behind their remote.
 func countBehind(st map[string]GitStatus) int {
 	n := 0
@@ -108,9 +142,11 @@ func refreshBehind() {
 	mu.Lock()
 	c, _ := loadConfig()
 	mu.Unlock()
-	n := countBehind(gitStatuses(c.Repos))
+	st := gitStatuses(c.Repos)
+	n := countBehind(st)
 	behindCount.Store(int32(n))
 	setTrayAlert(n > 0)
+	behindNotice(behindNames(st))
 }
 
 // startNativeTray shows the icon for the desktop app and keeps the "behind" count fresh. quit ends the engine,

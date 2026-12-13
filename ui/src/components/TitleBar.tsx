@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Mark } from './Mark'
 import { parseBuildId } from '../buildId'
 import { t } from '../i18n'
@@ -9,7 +10,7 @@ const run = (action: 'minimize' | 'toggleMaximize' | 'close') => {
 }
 
 /** Title bar: mark, app title, then the Build ID chip right after the title (decision L-02). */
-export function TitleBar({ buildId }: { buildId: string }) {
+export function TitleBar({ buildId, bell }: { buildId: string; bell?: ReactNode }) {
   const info = parseBuildId(buildId)
   return (
     <header className="titlebar" data-tauri-drag-region>
@@ -20,6 +21,7 @@ export function TitleBar({ buildId }: { buildId: string }) {
       </span>
       {info.staging && <span className="tag-staging" data-testid="staging-tag">{t('tag.staging')}</span>}
       <span className="spacer" data-tauri-drag-region />
+      {bell}
       <div className="wincontrols">
         <button type="button" aria-label={t('window.minimize')} data-testid="win-min" onClick={() => run('minimize')}>&#8212;</button>
         <button type="button" aria-label={t('window.maximize')} data-testid="win-max" onClick={() => run('toggleMaximize')}>&#9633;</button>
