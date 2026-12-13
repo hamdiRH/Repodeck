@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { NavItem } from '../nav'
 import type { AppState } from '../api/state'
 import type { UpdateState } from '../api/update'
+import { EmptyState } from './EmptyState'
 import { t, tn } from '../i18n'
 import { useGitStatus } from '../useGitStatus'
 import { useHealth } from '../useHealth'
@@ -118,6 +119,12 @@ export function DashboardPage({ item, connected, state, ask, update }: Props) {
             <div className={stats.attention > 0 ? 'warn' : 'ok'} data-testid="stat-attention-d">{stats.attention > 0 ? t('dash.s.attention.detail') : t('dash.s.allgood')}</div>
           </div>
         </div>
+      )}
+
+      {state && stats && stats.accounts > 0 && stats.projects > 0 && stats.checked && stats.attention === 0 && accountsBad === 0 && !checkingAccounts && (
+        <EmptyState icon="check" tone="ok" testid="dash-clear" title={t('dash.clear.title')} body={t('dash.clear.body')}>
+          <button type="button" className="btn" data-testid="dash-clear-sync" disabled={fetching} onClick={() => void fetchAll()}>{t('dash.clear.again')}</button>
+        </EmptyState>
       )}
 
       {fetched && (

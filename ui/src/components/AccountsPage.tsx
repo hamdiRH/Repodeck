@@ -5,6 +5,7 @@ import { accountViews, type AccountView } from '../accounts'
 import { saveBody, type Draft } from '../addAccount'
 import { LOGIN_TEXT, SSH_TEXT } from '../health'
 import { useHealth } from '../useHealth'
+import { EmptyState } from './EmptyState'
 import { t, tn } from '../i18n'
 import { Avatar } from './Avatar'
 import { PageHead } from './Page'
@@ -99,10 +100,9 @@ export function AccountsPage({ item, connected, state, error, ask, refresh, hash
         </div>
       )}
       {state && views.length === 0 && (
-        <div className="card empty" data-testid="accounts-empty">
-          <h2>{t('accounts.empty.title')}</h2>
-          <p className="muted">{t('accounts.empty.body')}</p>
-        </div>
+        <EmptyState icon="user" testid="accounts-empty" title={t('accounts.empty.title')} body={t('accounts.empty.body')}>
+          <button type="button" className="btn-primary" data-testid="empty-add-account" onClick={() => setAdding(true)}>{t('accounts.add')}</button>
+        </EmptyState>
       )}
       {state && views.length > 0 && (
         <ul className="account-list" aria-label={t('accounts.list')} data-testid="accounts-list">

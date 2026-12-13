@@ -81,6 +81,7 @@ type request struct {
 	Files     bool       `json:"files"` // browse: list files too
 	Depth     int        `json:"depth"` // scan: folder levels to search (0 = saved or default)
 	Kind      string     `json:"kind"`  // update calls: "setup" or "portable"; notices: info, ok, warn or danger
+	To        string     `json:"to"`    // relocate-project: the folder where the project is now
 	Key       string     `json:"key"`   // notices: what the notice is about
 	Title     string     `json:"title"` // notices
 	Text      string     `json:"text"`  // notices
@@ -266,6 +267,14 @@ func action(name string, q request) (map[string]any, error) {
 		c.Removed = append(c.Removed, q.Path)
 		forgetProject(&c, q.Path)
 		msg = "Removed from the list. No files were touched"
+	case "relocate-project":
+		if err := known(); err != nil {
+			return nil, err
+		}
+		if err := moveProject(&c, q.Path, q.To); err != nil {
+			return nil, err
+		}
+		msg = "Folder located. Tags, collections and favourites came with it"
 	case "restore":
 		for _, p := range c.Removed {
 			if !hasPath(c.Repos, p) {

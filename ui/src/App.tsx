@@ -17,6 +17,7 @@ import { applyTheme, loadThemePref, resolveTheme, saveTheme, systemPrefersDark, 
 import { useEngine } from './useEngine'
 import { useAppState } from './useAppState'
 import { useUpdate } from './useUpdate'
+import { OfflineBanner } from './components/OfflineBanner'
 import { NoticeBell } from './components/NoticeBell'
 import { NoticePost, useNotices } from './useNotices'
 import { AvatarSource } from './components/Avatar'
@@ -77,6 +78,7 @@ export function App() {
     <NoticePost.Provider value={notices.post}>
     <div className="app">
       <TitleBar buildId={buildId} bell={status.kind === 'connected' ? <NoticeBell list={notices.list} onRead={(id) => void notices.read(id)} onReadAll={() => void notices.readAll()} onClear={() => void notices.clear()} onOpen={(to) => { window.location.hash = to }} /> : undefined} />
+      <OfflineBanner />
       {welcome && data.state ? <WelcomePage state={data.state} ask={data.ask} refresh={data.refresh} onDone={() => { setWelcome(false); window.location.hash = '/dashboard' }} /> : <div className="body">
         <Sidebar side={side} onToggleSide={toggleSide2} page={page} onNavigate={navigate} theme={theme} onToggleTheme={toggleTheme} engine={status} account={account} update={update} onUpdate={applyUpdate} />
         <main className="main" data-page={page} data-testid="main" data-accounts={data.state ? data.state.accounts.length : undefined} data-projects={data.state ? data.state.projects.length : undefined}>{item.id === 'dashboard' ? <DashboardPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} update={update} /> : item.id === 'projects' ? <ProjectsPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} refresh={data.refresh} hash={hash} /> : item.id === 'workspace' ? <WorkspacePage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} hash={hash} /> : item.id === 'accounts' ? <AccountsPage item={item} connected={status.kind === 'connected'} state={data.state} error={data.error} ask={data.ask} refresh={data.refresh} hash={hash} /> : item.id === 'settings' ? <SettingsPage item={item} connected={status.kind === 'connected'} state={data.state} ask={data.ask} refresh={data.refresh} pref={pref} onPref={choosePref} update={update} onCheck={checkUpdate} onApply={applyUpdate} noticesPaused={notices.list.paused} onPauseNotices={(on) => void notices.pause(on)} /> : <Page item={item} />}</main>
