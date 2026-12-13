@@ -19,6 +19,7 @@ import { useAppState } from './useAppState'
 import { useUpdate } from './useUpdate'
 import { OfflineBanner } from './components/OfflineBanner'
 import { NoticeBell } from './components/NoticeBell'
+import { localeOf, setLocale } from './i18n'
 import { NoticePost, useNotices } from './useNotices'
 import { AvatarSource } from './components/Avatar'
 
@@ -33,6 +34,10 @@ export function App() {
   const data = useAppState(status)
   const { state: update, apply: applyUpdate, check: checkUpdate } = useUpdate(status)
 
+  // the language follows the saved choice. It is set before the screens draw, and the screens start again when it changes
+  const lang = localeOf(data.state ? data.state.lang : '')
+  setLocale(lang)
+  useEffect(() => { document.documentElement.lang = lang }, [lang])
   const notices = useNotices(status.kind === 'connected' ? data.ask : null)
   useEffect(() => { applyTheme(theme) }, [theme])
   // decided once, when the first state arrives, so adding an account in the steps does not close them
@@ -76,7 +81,7 @@ export function App() {
   return (
     <AvatarSource.Provider value={avatarSource}>
     <NoticePost.Provider value={notices.post}>
-    <div className="app">
+    <div className="app" key={lang}>
       <TitleBar buildId={buildId} bell={status.kind === 'connected' ? <NoticeBell list={notices.list} onRead={(id) => void notices.read(id)} onReadAll={() => void notices.readAll()} onClear={() => void notices.clear()} onOpen={(to) => { window.location.hash = to }} /> : undefined} />
       <OfflineBanner />
       {welcome && data.state ? <WelcomePage state={data.state} ask={data.ask} refresh={data.refresh} onDone={() => { setWelcome(false); window.location.hash = '/dashboard' }} /> : <div className="body">

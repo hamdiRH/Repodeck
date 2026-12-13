@@ -9,10 +9,10 @@ export const THEMES: { id: ThemePref; label: TextKey }[] = [
   { id: 'system', label: 'set.theme.system' },
 ]
 
-/** French and Arabic are listed but cannot be chosen until their texts are done (patches 0059 and 0060). */
+/** French is ready (patch 0059). Arabic is listed but cannot be chosen until its texts and right-to-left layout are done (patch 0060). */
 export const LANGS: { id: string; label: string; ready: boolean }[] = [
   { id: 'en', label: 'English', ready: true },
-  { id: 'fr', label: 'Français', ready: false },
+  { id: 'fr', label: 'Français', ready: true },
   { id: 'ar', label: 'عربي', ready: false },
 ]
 

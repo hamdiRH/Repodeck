@@ -103,10 +103,10 @@ test('theme: Light, Dark and System change the page and survive a reload', async
   await expect(page.getByTestId('set-theme-system')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('language: English is chosen, French and Arabic are listed but cannot be picked yet', async ({ page }) => {
+test('language: English is chosen, French can be picked, Arabic is listed but not ready yet', async ({ page }) => {
   const m = await open(page)
   await expect(page.getByTestId('set-lang-en')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByTestId('set-lang-fr')).toBeDisabled()
+  await expect(page.getByTestId('set-lang-fr')).toBeEnabled()
   await expect(page.getByTestId('set-lang-ar')).toBeDisabled()
   await page.getByTestId('set-lang-en').click()
   await expect.poll(() => m.sent.find((s) => s.action === 'lang')?.body).toEqual({ lang: 'en' })

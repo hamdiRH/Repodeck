@@ -83,3 +83,42 @@ test('components have no hard-coded visible text', () => {
   }
   assert.deepEqual(bad, [])
 })
+
+const slotsOf = (s: string) => [...s.matchAll(/\{([a-zA-Z]+)\}/g)].map((m) => m[1]!).sort().join(',')
+
+test('French has a text for every key, with the same {slots} as English', async () => {
+  const { fr } = await import('../../src/i18n/fr')
+  const missing = Object.keys(en).filter((k) => !(k in fr))
+  assert.deepEqual(missing, [], `no French text for: ${missing.slice(0, 5).join(', ')}`)
+  assert.deepEqual(Object.keys(fr).filter((k) => !(k in en)), [], 'French has a key that English does not')
+  for (const [k, v] of Object.entries(fr)) {
+    assert.ok(v.trim().length > 0, `${k} is empty in French`)
+    assert.equal(slotsOf(v), slotsOf(en[k as TextKey]), `${k}: the {slots} differ from English`)
+  }
+})
+
+test('French keeps the brand and the Git words, and does not leave English sentences behind', async () => {
+  const { fr } = await import('../../src/i18n/fr')
+  assert.equal(fr['app.name'], 'Repodeck')
+  const same = Object.entries(fr).filter(([k, v]) => v === en[k as TextKey] && v.split(' ').length >= 4)
+  assert.deepEqual(same.map(([k]) => k), [], 'these long texts are still English')
+})
+
+test('French says "one" for 0 and 1, English only for 1', async () => {
+  const { fr } = await import('../../src/i18n/fr')
+  const { localeOf, isOne } = await import('../../src/i18n')
+  assert.equal(isOne(0, 'fr'), true)
+  assert.equal(isOne(1, 'fr'), true)
+  assert.equal(isOne(2, 'fr'), false)
+  assert.equal(isOne(0, 'en'), false)
+  assert.equal(isOne(1, 'en'), true)
+  registerLocale('fr', fr)
+  setLocale('fr')
+  assert.equal(tn('accounts.count', 0), '0 compte')
+  assert.equal(tn('accounts.count', 3), '3 comptes')
+  setLocale('en')
+  assert.equal(tn('accounts.count', 0), '0 accounts')
+  assert.equal(localeOf('fr'), 'fr')
+  assert.equal(localeOf('xx'), 'en')
+  assert.equal(localeOf(undefined), 'en')
+})

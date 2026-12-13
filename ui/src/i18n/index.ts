@@ -1,15 +1,20 @@
 import { en, type TextKey } from './en'
+import { fr } from './fr'
 
 export type { TextKey }
 export type Locale = 'en' | 'fr' | 'ar'
 type Table = Partial<Record<TextKey, string>>
 
 /** Other languages register here. A missing key falls back to English, never to a blank. */
-const tables: Record<Locale, Table> = { en, fr: {}, ar: {} }
+const tables: Record<Locale, Table> = { en, fr, ar: {} }
 let current: Locale = 'en'
 
 export function setLocale(l: Locale): void {
   current = l
+}
+/** The language of a saved choice. Anything unknown is English. */
+export function localeOf(v: string | undefined): Locale {
+  return v === 'fr' || v === 'ar' ? v : 'en'
 }
 export function getLocale(): Locale {
   return current
@@ -31,7 +36,12 @@ export function registerLocale(l: Locale, table: Table): void {
 
 type PluralBase = TextKey extends infer K ? (K extends `${infer B}.one` ? B : never) : never
 
-/** Picks the `.one` or `.other` text by count (English rules; other languages add their own forms later). `{n}` is filled in. */
+/** English says "one" for 1 only. French also says "one" for 0 (0 projet, 1 projet, 2 projets). */
+export function isOne(n: number, locale: Locale): boolean {
+  return locale === 'fr' ? n === 0 || n === 1 : n === 1
+}
+
+/** Picks the `.one` or `.other` text by count, by the rule of the current language. `{n}` is filled in. */
 export function tn(base: PluralBase, n: number, params: Record<string, string | number> = {}): string {
-  return t(`${base}.${n === 1 ? 'one' : 'other'}` as TextKey, { n, ...params })
+  return t(`${base}.${isOne(n, current) ? 'one' : 'other'}` as TextKey, { n, ...params })
 }
