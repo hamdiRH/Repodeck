@@ -11,6 +11,12 @@ import (
 // The tray icon of the desktop app. The Go engine shows it (patch 0056), so the app needs no extra Rust crate.
 // Closing the window can keep Repodeck running here; Quit ends both.
 
+// exitAlreadyRunning is the exit code of an engine that found the desktop app already running. The new app sees it and ends quietly.
+const exitAlreadyRunning = 3
+
+// wantsSingleInstance: only the real desktop app (it passes its own path) is limited to one copy.
+func wantsSingleInstance(o serveOptions) bool { return o.nativeTray && o.appExe != "" }
+
 // appWindowTitle is the title of the desktop window (tauri.conf.json).
 const appWindowTitle = "Repodeck"
 

@@ -90,12 +90,19 @@ func text(s string) *uint16 {
 	return p
 }
 
-var instanceMutex uintptr
+var instanceMutex, appMutex uintptr
 
 // firstInstance is false when the app is already running for this user.
 func firstInstance() bool {
 	h, _, err := createMutex.Call(0, 0, uintptr(unsafe.Pointer(text(`Local\GitHubAccountManager`))))
 	instanceMutex = h                // held until the process ends
+	return err != syscall.Errno(183) // ERROR_ALREADY_EXISTS
+}
+
+// appFirstInstance is false when the Repodeck desktop app is already running for this user.
+func appFirstInstance() bool {
+	h, _, err := createMutex.Call(0, 0, uintptr(unsafe.Pointer(text(`Local\Repodeck`))))
+	appMutex = h                     // held until the process ends
 	return err != syscall.Errno(183) // ERROR_ALREADY_EXISTS
 }
 
