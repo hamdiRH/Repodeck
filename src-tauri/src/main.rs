@@ -105,6 +105,11 @@ fn main() {
     let started = std::env::current_exe()
         .map_err(|e| format!("cannot find this program: {e}"))
         .and_then(|exe| start_engine(&exe));
+    // A second copy of Repodeck does nothing: the engine already showed the first one, so this one ends quietly.
+    if matches!(&started, Err(m) if m == engine::ALREADY_RUNNING) {
+        startup_log("already running: this copy ends");
+        std::process::exit(0);
+    }
     match &started {
         Ok(e) => startup_log(&format!("engine: ready on port {}", e.ready().port)),
         Err(message) => startup_log(&format!("engine: failed: {message}")),

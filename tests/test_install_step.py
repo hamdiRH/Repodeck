@@ -18,6 +18,14 @@ class InstallStep(unittest.TestCase):
         tray = (ROOT / "ui/src/tray.ts").read_text(encoding="utf-8")
         self.assertIn("invoke('set_keep_in_tray'", tray)
 
+    def test_a_second_copy_of_the_app_ends_with_the_code_the_engine_uses(self):
+        go = (ROOT / "engine/nativetray.go").read_text(encoding="utf-8")
+        rs = (ROOT / "src-tauri/src/engine.rs").read_text(encoding="utf-8")
+        self.assertIn("const exitAlreadyRunning = 3", go)
+        self.assertIn("pub const EXIT_ALREADY_RUNNING: i32 = 3;", rs)
+        self.assertIn("engine::ALREADY_RUNNING", MAIN)
+        self.assertLess(MAIN.index("engine::ALREADY_RUNNING"), MAIN.index("tauri::Builder"))  # it ends before any window exists
+
     def test_the_path_is_checked_before_anything_runs(self):
         body = MAIN[MAIN.index("fn install_update"):]
         self.assertLess(body.index("check_update_file"), body.index("swap_portable"))

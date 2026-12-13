@@ -144,3 +144,18 @@ func absPath(t *testing.T) string {
 	}
 	return t.TempDir() + `\Repodeck.exe`
 }
+
+func TestOnlyTheDesktopAppIsLimitedToOneCopy(t *testing.T) {
+	if wantsSingleInstance(serveOptions{nativeTray: true}) {
+		t.Fatal("an engine started on its own (tests, tools) must not be limited")
+	}
+	if wantsSingleInstance(serveOptions{appExe: "C:\\Repodeck\\Repodeck.exe"}) {
+		t.Fatal("no tray, no limit")
+	}
+	if !wantsSingleInstance(serveOptions{nativeTray: true, appExe: "C:\\Repodeck\\Repodeck.exe"}) {
+		t.Fatal("the desktop app is limited to one copy")
+	}
+	if exitAlreadyRunning != 3 {
+		t.Fatal("the Rust side waits for exit code 3")
+	}
+}

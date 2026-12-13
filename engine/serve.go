@@ -138,6 +138,10 @@ func apiRouter(host string, inner http.Handler) http.Handler {
 
 // runHeadless serves the API with no window and no single-instance file. The tray icon only appears with --native-tray.
 func runHeadless(opt serveOptions) {
+	if wantsSingleInstance(opt) && !appFirstInstance() {
+		focusApp() // show the copy that is already running, even from the tray
+		os.Exit(exitAlreadyRunning)
+	}
 	if opt.dataDir != "" {
 		if err := os.MkdirAll(opt.dataDir, 0o700); err != nil {
 			fmt.Fprintln(os.Stderr, "cannot use the data folder:", err)
