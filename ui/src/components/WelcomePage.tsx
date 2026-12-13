@@ -127,7 +127,8 @@ export function WelcomePage({ state, ask, refresh, onDone }: Props) {
         <span className="spacer" />
         <div className="row wel-foot">
           <div className="seg" role="group" aria-label={t('set.lang')}>
-            {LANGS.map((x) => <button key={x.id} type="button" className="btn" aria-pressed={(state.lang || 'en') === x.id} disabled={!x.ready} data-testid={`wel-lang-${x.id}`}>{x.label}</button>)}
+            {LANGS.map((x) => <button key={x.id} type="button" className="btn" aria-pressed={(state.lang || 'en') === x.id} disabled={!x.ready} data-testid={`wel-lang-${x.id}`}
+              onClick={() => void guard(async () => { await ask('lang', { lang: x.id }); await refresh() })}>{x.label}</button>)}
           </div>
           <span className="spacer" />
           <button type="button" className="btn ghost" data-testid="wel-skip" onClick={() => void finish()}>{t('wel.skip')}</button>

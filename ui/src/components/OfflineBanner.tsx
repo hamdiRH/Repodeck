@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { t } from '../i18n'
+import { getLocale, t } from '../i18n'
 import { clock, nextOnline, type OnlineState } from '../online'
 import { Ico } from './Ico'
 
@@ -22,7 +22,7 @@ export function OfflineBanner() {
         <strong>{t('offline.title')}</strong>
         <span className="muted">{t('offline.body')}</span>
       </div>
-      {st.since !== null && <span className="muted small" data-testid="offline-since">{t('offline.last', { time: clock(st.since) })}</span>}
+      {st.since !== null && <span className="muted small" data-testid="offline-since">{t('offline.last', { time: clock(st.since, getLocale()) })}</span>}
       <button type="button" className="btn small" data-testid="offline-retry" onClick={() => setSt((p) => nextOnline(p, navigator.onLine !== false, Date.now()))}>{t('offline.retry')}</button>
     </div>
   )
