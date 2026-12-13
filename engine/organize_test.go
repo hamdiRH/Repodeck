@@ -1,9 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -161,5 +164,53 @@ func TestStateOfOneHundredProjectsIsQuickWhenRepeated(t *testing.T) {
 	}
 	if d := time.Since(start); d > time.Second {
 		t.Fatalf("a repeated state call with 100 projects took %v (limit 1 s)", d)
+	}
+}
+
+func TestALocatedProjectKeepsItsTagsCollectionsAndStar(t *testing.T) {
+	a, b := twoProjects(t)
+	if _, err := action("set-tags", request{Path: a, Tags: []string{"work"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := action("favorite", request{Path: a}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := action("collection-save", request{Data: "Client", Paths: []string{a, b}}); err != nil {
+		t.Fatal(err)
+	}
+	moved := filepath.Join(filepath.Dir(a), "moved-a")
+	if err := os.Rename(a, moved); err != nil {
+		t.Fatal(err)
+	}
+	res, err := action("relocate-project", request{Path: a, To: moved})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tg := tagsOf(res); len(tg[a]) != 0 || !reflect.DeepEqual(tg[moved], []string{"work"}) {
+		t.Fatalf("tags %v", tg)
+	}
+	st, _ := action("state", request{})
+	if fav, _ := st["favorites"].([]string); !reflect.DeepEqual(fav, []string{moved}) {
+		t.Fatalf("favorites %v", st["favorites"])
+	}
+	cols, _ := st["collections"].([]Collection)
+	if len(cols) != 1 || !reflect.DeepEqual(cols[0].Paths, []string{moved, b}) {
+		t.Fatalf("collections %+v", cols)
+	}
+	if b, _ := json.Marshal(st["projects"]); strings.Contains(string(b), strconv.Quote(a)) {
+		t.Fatal("the old path is gone from the list")
+	}
+}
+
+func TestLocateRefusesWhatIsNotTheProjectFolder(t *testing.T) {
+	a, b := twoProjects(t)
+	plain := t.TempDir()
+	for name, to := range map[string]string{"not a repository": plain, "already listed": b, "empty": "", "relative": "x/y"} {
+		if _, err := action("relocate-project", request{Path: a, To: to}); err == nil {
+			t.Fatalf("%s must be refused", name)
+		}
+	}
+	if _, err := action("relocate-project", request{Path: "/nope", To: plain}); err == nil {
+		t.Fatal("an unknown project is refused")
 	}
 }
