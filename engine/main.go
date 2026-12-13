@@ -80,7 +80,10 @@ type request struct {
 	Tags      []string   `json:"tags"`
 	Files     bool       `json:"files"` // browse: list files too
 	Depth     int        `json:"depth"` // scan: folder levels to search (0 = saved or default)
-	Kind      string     `json:"kind"`  // update calls: "setup" or "portable"
+	Kind      string     `json:"kind"`  // update calls: "setup" or "portable"; notices: info, ok, warn or danger
+	Key       string     `json:"key"`   // notices: what the notice is about
+	Title     string     `json:"title"` // notices
+	Text      string     `json:"text"`  // notices
 	Git       gitRequest `json:"git"`
 }
 
@@ -371,6 +374,7 @@ func action(name string, q request) (map[string]any, error) {
 		extra["added"] = len(added)
 		extra["addedPaths"] = added
 		msg = fmt.Sprintf("%d new, %d GitHub projects in the list", len(added), len(c.Repos))
+		scanNotice(len(added), len(c.Repos))
 		if done > 0 {
 			msg += fmt.Sprintf(". Rules set the account on %d", done)
 		}
@@ -709,12 +713,19 @@ func handler(host, token string, quit func()) http.Handler {
 				res, err = browse(q.Path, q.Files) // read only, no lock
 			case "update-check":
 				res, err = updateCheck(r.Context(), q)
+				if err == nil {
+					updateNotice(res)
+				}
 			case "update-download":
 				res, err = updateDownload(r.Context(), q)
 			case "login", "logout", "verify", "gh-login", "gh-logout", "status", "git-status", "git-view", "git-info", "git-diff", "git-commit", "git-sync", "git-branch", "git-discard", "git-patch", "git-undo", "git-query", "git-do", "git-run", "git-output", "git-stop", "terminal", "open", "clone", "keygen", "test-ssh", "test-repo", "all-sync", "no-reply", "repo-list", "dashboard-info":
 				res, err = slow(name, q)
 			default:
-				res, err = action(name, q)
+				if isNoticeAction(name) {
+					res, err = noticeAction(name, q) // its own file and lock
+				} else {
+					res, err = action(name, q)
+				}
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")

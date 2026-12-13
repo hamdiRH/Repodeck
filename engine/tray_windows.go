@@ -3,6 +3,7 @@ package main
 import (
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"unsafe"
 )
@@ -239,8 +240,45 @@ func trayIcon(alert bool) uintptr {
 
 var icons [2]uintptr
 
+var trayMu sync.Mutex // the icon data is changed from several places
+
+// showBalloon shows a small Windows notice near the clock. It holds no buttons, a token or a private file name.
+func showBalloon(kind, title, msg string) {
+	trayMu.Lock()
+	defer trayMu.Unlock()
+	if tray.wnd == 0 {
+		return
+	}
+	n := tray
+	n.flags = 0x10 // NIF_INFO
+	copyUTF16(n.info[:], msg)
+	copyUTF16(n.infoTitle[:], title)
+	n.infoFlags = 1 // NIIF_INFO
+	switch kind {
+	case "warn":
+		n.infoFlags = 2
+	case "danger":
+		n.infoFlags = 3
+	}
+	notifyIcon.Call(1, uintptr(unsafe.Pointer(&n))) // NIM_MODIFY
+}
+
+// copyUTF16 fills a fixed Windows text field, leaving room for the closing zero.
+func copyUTF16(dst []uint16, s string) {
+	u, err := syscall.UTF16FromString(s)
+	if err != nil {
+		u = []uint16{'?', 0}
+	}
+	if len(u) > len(dst) {
+		u = append(u[:len(dst)-1], 0)
+	}
+	copy(dst, u)
+}
+
 // setTrayAlert shows or hides the small dot on the icon.
 func setTrayAlert(on bool) {
+	trayMu.Lock()
+	defer trayMu.Unlock()
 	if tray.wnd == 0 {
 		return
 	}

@@ -21,12 +21,15 @@ type Props = {
   update: UpdateState
   onCheck: () => void
   onApply: () => void
+  /** Windows notices are paused (the list behind the bell still collects them). */
+  noticesPaused: boolean
+  onPauseNotices: (on: boolean) => void
 }
 
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** Settings (board: Settings). Every change is saved at once; there is no Save button except for the Cmder folder. */
-export function SettingsPage({ item, connected, state, ask, refresh, pref, onPref, update, onCheck, onApply }: Props) {
+export function SettingsPage({ item, connected, state, ask, refresh, pref, onPref, update, onCheck, onApply, noticesPaused, onPauseNotices }: Props) {
   const [busy, setBusy] = useState('')
   const [problem, setProblem] = useState('')
   const [cmder, setCmder] = useState(state?.cmderPath ?? '')
@@ -79,6 +82,11 @@ export function SettingsPage({ item, connected, state, ask, refresh, pref, onPre
               <div className="set-t"><div id="set-tray-l">{t('set.tray')}</div><div className="set-d">{t(state.tray ? 'set.tray.d' : 'set.tray.none')}</div></div>
               <input type="checkbox" role="switch" className="sw" data-testid="set-tray" aria-labelledby="set-tray-l" checked={state.trayKeep} disabled={busy === 'tray' || !state.tray}
                 onChange={(e: { target: { checked: boolean } }) => void change('tray', 'tray-keep', { all: e.target.checked })} />
+            </div>
+            <div className="set-row">
+              <div className="set-t"><div id="set-notif-l">{t('set.notif')}</div><div className="set-d">{t('set.notif.d')}</div></div>
+              <input type="checkbox" role="switch" className="sw" data-testid="set-notif" aria-labelledby="set-notif-l" checked={noticesPaused}
+                onChange={(e: { target: { checked: boolean } }) => onPauseNotices(e.target.checked)} />
             </div>
             <div className="set-row">
               <div className="set-t"><div id="set-term-l">{t('set.terminal')}</div><div className="set-d">{t('set.terminal.d')}</div></div>

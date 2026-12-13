@@ -64,7 +64,7 @@ test('Escape and Cancel close the dialog and nothing was sent to the engine', as
   await page.getByTestId('add-account').click()
   await page.getByTestId('add-cancel').click()
   await expect(page.getByTestId('add-dialog')).toHaveCount(0)
-  expect(posts.filter((p) => p !== '/api/state')).toEqual([])
+  expect(posts.filter((p) => p !== '/api/state' && p !== '/api/notices')).toEqual([])
 })
 
 test('browser sign-in: login, then check; the requests carry the user name and no account id', async ({ page }) => {
