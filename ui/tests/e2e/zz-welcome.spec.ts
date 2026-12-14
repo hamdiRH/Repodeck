@@ -119,11 +119,11 @@ test('Skip setup works from the first step', async ({ page }) => {
   expect(m.sent.some((s) => s.action === 'welcome-done')).toBe(true)
 })
 
-test('French can be chosen in the welcome steps and is sent to the engine; Arabic is listed but not ready', async ({ page }) => {
+test('French can be chosen in the welcome steps and is sent to the engine; Arabic can be chosen too', async ({ page }) => {
   const m = await open(page)
   await expect(page.getByTestId('wel-lang-en')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('wel-lang-fr')).toBeEnabled()
   await page.getByTestId('wel-lang-fr').click()
   await expect.poll(() => m.sent.find((s) => s.action === 'lang')?.body).toEqual({ lang: 'fr' })
-  await expect(page.getByTestId('wel-lang-ar')).toBeDisabled()
+  await expect(page.getByTestId('wel-lang-ar')).toBeEnabled()
 })

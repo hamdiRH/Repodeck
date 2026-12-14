@@ -19,7 +19,7 @@ import { useAppState } from './useAppState'
 import { useUpdate } from './useUpdate'
 import { OfflineBanner } from './components/OfflineBanner'
 import { NoticeBell } from './components/NoticeBell'
-import { localeOf, setLocale } from './i18n'
+import { dirOf, localeOf, setLocale } from './i18n'
 import { NoticePost, useNotices } from './useNotices'
 import { AvatarSource } from './components/Avatar'
 
@@ -37,7 +37,7 @@ export function App() {
   // the language follows the saved choice. It is set before the screens draw, and the screens start again when it changes
   const lang = localeOf(data.state ? data.state.lang : '')
   setLocale(lang)
-  useEffect(() => { document.documentElement.lang = lang }, [lang])
+  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = dirOf(lang) }, [lang])
   const notices = useNotices(status.kind === 'connected' ? data.ask : null)
   useEffect(() => { applyTheme(theme) }, [theme])
   // decided once, when the first state arrives, so adding an account in the steps does not close them
