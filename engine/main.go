@@ -80,7 +80,11 @@ type request struct {
 	Tags      []string   `json:"tags"`
 	Files     bool       `json:"files"` // browse: list files too
 	Depth     int        `json:"depth"` // scan: folder levels to search (0 = saved or default)
-	Kind      string     `json:"kind"`  // update calls: "setup" or "portable"
+	Kind      string     `json:"kind"`  // update calls: "setup" or "portable"; notices: info, ok, warn or danger
+	To        string     `json:"to"`    // relocate-project: the folder where the project is now
+	Key       string     `json:"key"`   // notices: what the notice is about
+	Title     string     `json:"title"` // notices
+	Text      string     `json:"text"`  // notices
 	Git       gitRequest `json:"git"`
 }
 
@@ -111,7 +115,7 @@ func state(c Config) map[string]any {
 	}
 	return map[string]any{"profiles": c.Profiles, "folders": c.Folders, "repos": repos, "default": def, "warning": warn, "theme": c.Theme,
 		"view": c.View, "terminal": c.Terminal, "cmderPath": c.CmderPath, "removed": len(c.Removed),
-		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "tags": tags, "collections": cols, "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "scanDepth": scanDepthOr(0, c.ScanDepth), "lang": c.Lang, "tray": trayActive.Load(), "version": version, "buildId": buildID(), "channel": channel}
+		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "tags": tags, "collections": cols, "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "scanDepth": scanDepthOr(0, c.ScanDepth), "lang": c.Lang, "welcome": c.Welcome, "trayKeep": keepTray(c), "tray": trayActive.Load(), "version": version, "buildId": buildID(), "channel": channel}
 }
 
 func find(c Config, id string) (Profile, error) {
@@ -144,6 +148,11 @@ func action(name string, q request) (map[string]any, error) {
 			return nil, errors.New("unknown language")
 		}
 		c.Lang = q.Lang
+	case "tray-keep":
+		on := q.All
+		c.KeepTray = &on
+	case "welcome-done":
+		c.Welcome = true
 	case "export":
 		extra["backup"] = exportData(c)
 	case "import":
@@ -258,6 +267,14 @@ func action(name string, q request) (map[string]any, error) {
 		c.Removed = append(c.Removed, q.Path)
 		forgetProject(&c, q.Path)
 		msg = "Removed from the list. No files were touched"
+	case "relocate-project":
+		if err := known(); err != nil {
+			return nil, err
+		}
+		if err := moveProject(&c, q.Path, q.To); err != nil {
+			return nil, err
+		}
+		msg = "Folder located. Tags, collections and favourites came with it"
 	case "restore":
 		for _, p := range c.Removed {
 			if !hasPath(c.Repos, p) {
@@ -366,6 +383,7 @@ func action(name string, q request) (map[string]any, error) {
 		extra["added"] = len(added)
 		extra["addedPaths"] = added
 		msg = fmt.Sprintf("%d new, %d GitHub projects in the list", len(added), len(c.Repos))
+		scanNotice(len(added), len(c.Repos))
 		if done > 0 {
 			msg += fmt.Sprintf(". Rules set the account on %d", done)
 		}
@@ -401,6 +419,9 @@ func slow(name string, q request) (map[string]any, error) {
 			return nil, errors.New("unknown project, scan again")
 		}
 		return gitAction(name, q.Path, q.Git)
+	}
+	if name == "dashboard-info" {
+		return dashboardInfo(c.Repos), nil
 	}
 	if name == "git-status" {
 		list := c.Repos
@@ -701,12 +722,19 @@ func handler(host, token string, quit func()) http.Handler {
 				res, err = browse(q.Path, q.Files) // read only, no lock
 			case "update-check":
 				res, err = updateCheck(r.Context(), q)
+				if err == nil {
+					updateNotice(res)
+				}
 			case "update-download":
 				res, err = updateDownload(r.Context(), q)
-			case "login", "logout", "verify", "gh-login", "gh-logout", "status", "git-status", "git-view", "git-info", "git-diff", "git-commit", "git-sync", "git-branch", "git-discard", "git-patch", "git-undo", "git-query", "git-do", "git-run", "git-output", "git-stop", "terminal", "open", "clone", "keygen", "test-ssh", "test-repo", "all-sync", "no-reply", "repo-list":
+			case "login", "logout", "verify", "gh-login", "gh-logout", "status", "git-status", "git-view", "git-info", "git-diff", "git-commit", "git-sync", "git-branch", "git-discard", "git-patch", "git-undo", "git-query", "git-do", "git-run", "git-output", "git-stop", "terminal", "open", "clone", "keygen", "test-ssh", "test-repo", "all-sync", "no-reply", "repo-list", "dashboard-info":
 				res, err = slow(name, q)
 			default:
-				res, err = action(name, q)
+				if isNoticeAction(name) {
+					res, err = noticeAction(name, q) // its own file and lock
+				} else {
+					res, err = action(name, q)
+				}
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")

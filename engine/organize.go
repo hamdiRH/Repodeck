@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"unicode"
@@ -131,6 +132,45 @@ func forgetProject(c *Config, path string) {
 	for i := range c.Collections {
 		c.Collections[i].Paths = slices.DeleteFunc(c.Collections[i].Paths, func(p string) bool { return p == path })
 	}
+}
+
+// moveProject points a project whose folder was moved to its new folder. The new folder must be the top of a Git
+// repository and must not be in the list already. Tags, collections and favourites move with it.
+// Nothing on disk is touched (the account of a project lives in its own .git/config, so it moved with the folder).
+func moveProject(c *Config, from, to string) error {
+	to = filepath.Clean(strings.TrimSpace(to))
+	if to == "." || !filepath.IsAbs(to) {
+		return errors.New("choose the folder where the project is now")
+	}
+	if hasPath(c.Repos, to) && to != from {
+		return errors.New("this folder is already in the list")
+	}
+	if !isRepoRoot(to) {
+		return errors.New("this folder is not the top of a Git project")
+	}
+	for i, p := range c.Repos {
+		if p == from {
+			c.Repos[i] = to
+		}
+	}
+	slices.Sort(c.Repos)
+	if tags, ok := c.Tags[from]; ok {
+		delete(c.Tags, from)
+		c.Tags[to] = tags
+	}
+	for i, p := range c.Favorites {
+		if p == from {
+			c.Favorites[i] = to
+		}
+	}
+	for i := range c.Collections {
+		for j, p := range c.Collections[i].Paths {
+			if p == from {
+				c.Collections[i].Paths[j] = to
+			}
+		}
+	}
+	return nil
 }
 
 // organizeState is what the screens need to draw tags and collections (never nil lists).

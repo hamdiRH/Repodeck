@@ -143,6 +143,8 @@ type trayItem struct {
 	Label   string
 	Checked bool
 	Action  func() // nil means separator
+	// Disabled items are shown grayed out (the title line of the tray menu).
+	Disabled bool
 }
 
 var trayWords = map[string][2]string{"en": {"Open", "Quit"}, "fr": {"Ouvrir", "Quitter"}, "ar": {"فتح", "إنهاء"}}
@@ -160,7 +162,7 @@ func trayMenu(open, quit func(), fail func(error)) (items []trayItem, rtl bool) 
 	items = []trayItem{{Label: words[0], Action: open}, {}}
 	for _, p := range c.Profiles {
 		id := p.ID
-		items = append(items, trayItem{p.Label + " (" + p.Username + ")", id == def, func() {
+		items = append(items, trayItem{Label: p.Label + " (" + p.Username + ")", Checked: id == def, Action: func() {
 			if _, err := action("default", request{ID: id}); err != nil {
 				fail(err)
 			}
@@ -172,7 +174,8 @@ func trayMenu(open, quit func(), fail func(error)) (items []trayItem, rtl bool) 
 	return append(items, trayItem{Label: words[1], Action: quit}), c.Lang == "ar"
 }
 
-func iconPNG() []byte {
+// iconPNG draws the tray icon. With alert, a small orange dot says something needs you.
+func iconPNG(alert bool) []byte {
 	img := image.NewNRGBA(image.Rect(0, 0, 32, 32))
 	dot := func(cx, cy, r int, c color.NRGBA) {
 		for y := range 32 {
@@ -192,6 +195,10 @@ func iconPNG() []byte {
 	dot(11, 9, 3, white)
 	dot(11, 23, 3, white)
 	dot(22, 11, 3, white)
+	if alert {
+		dot(25, 7, 7, color.NRGBA{11, 7, 24, 255}) // ring in the app colour so the dot stands out
+		dot(25, 7, 5, color.NRGBA{245, 185, 66, 255})
+	}
 	var b bytes.Buffer
 	png.Encode(&b, img)
 	return b.Bytes()

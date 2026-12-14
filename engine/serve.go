@@ -25,6 +25,9 @@ type serveOptions struct {
 	token   string
 	origins []string
 	dataDir string
+	// nativeTray shows the tray icon from the engine (the desktop app asks for it); appExe is the program that Start with Windows must start.
+	nativeTray bool
+	appExe     string
 }
 
 type originList []string
@@ -46,6 +49,8 @@ func parseServeFlags(args []string) (serveOptions, error) {
 	fs.Var(&extra, "allow-origin", "extra page origin allowed to call the API (repeatable)")
 	fs.StringVar(&opt.dataDir, "data-dir", "", "keep settings in this folder (Portable)")
 	fs.Bool("tray", false, "started with Windows")
+	fs.BoolVar(&opt.nativeTray, "native-tray", false, "show the tray icon (with --serve)")
+	fs.StringVar(&opt.appExe, "app-exe", "", "the desktop program, started by Start with Windows (with --serve)")
 	if err := fs.Parse(args); err != nil {
 		return opt, err
 	}
@@ -57,6 +62,12 @@ func parseServeFlags(args []string) (serveOptions, error) {
 	}
 	if opt.dataDir != "" && !filepath.IsAbs(opt.dataDir) {
 		return opt, fmt.Errorf("--data-dir must be a full path, got %q", opt.dataDir)
+	}
+	if (opt.nativeTray || opt.appExe != "") && !opt.serve {
+		return opt, fmt.Errorf("--native-tray and --app-exe only work with --serve")
+	}
+	if opt.appExe != "" && !filepath.IsAbs(opt.appExe) {
+		return opt, fmt.Errorf("--app-exe must be a full path, got %q", opt.appExe)
 	}
 	if opt.dataDir != "" && !opt.serve {
 		return opt, fmt.Errorf("--data-dir only works with --serve")
@@ -125,8 +136,12 @@ func apiRouter(host string, inner http.Handler) http.Handler {
 	})
 }
 
-// runHeadless serves the API with no window, no tray and no single-instance file.
+// runHeadless serves the API with no window and no single-instance file. The tray icon only appears with --native-tray.
 func runHeadless(opt serveOptions) {
+	if wantsSingleInstance(opt) && !appFirstInstance() {
+		focusApp() // show the copy that is already running, even from the tray
+		os.Exit(exitAlreadyRunning)
+	}
 	if opt.dataDir != "" {
 		if err := os.MkdirAll(opt.dataDir, 0o700); err != nil {
 			fmt.Fprintln(os.Stderr, "cannot use the data folder:", err)
@@ -145,6 +160,10 @@ func runHeadless(opt serveOptions) {
 	}
 	host := l.Addr().String()
 	quit := func() { os.Exit(0) }
+	appExePath = opt.appExe
+	if opt.nativeTray {
+		go startNativeTray(quit)
+	}
 	h := withCORS(apiRouter(host, handler(host, token, quit)), opt.origins)
 	go func() { // the parent closed our input, so it has gone: stop
 		io.Copy(io.Discard, os.Stdin)

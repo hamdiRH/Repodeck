@@ -61,9 +61,11 @@ class BundleConfig(unittest.TestCase):
 
     def test_the_app_starts_its_engine_before_the_window(self):
         main = (ROOT / "src-tauri/src/main.rs").read_text(encoding="utf-8")
-        self.assertNotIn(".setup(", main)
         self.assertIn(".manage(engine::EngineState", main)
         self.assertLess(main.index("Engine::start"), main.index("tauri::Builder"))
+        # the setup step (show the window, watch for Quit in the tray) comes after the engine was started, never starts it
+        setup = main[main.index(".setup("):]
+        self.assertNotIn("Engine::start", setup.split(".run(")[0])
 
 
 class PortableBuild(unittest.TestCase):

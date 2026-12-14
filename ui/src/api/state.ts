@@ -25,6 +25,14 @@ export type AppState = {
   cloneDir: string
   scanDepth: number
   autostart: boolean
+  /** False only when the engine says the first-run steps are not finished. An older engine sends nothing, which counts as done. */
+  welcome: boolean
+  /** Closing the window keeps Repodeck running in the tray. */
+  trayKeep: boolean
+  /** The tray icon is showing. */
+  tray: boolean
+  terminal: string
+  cmderPath: string
   version: string
   buildId: string
   channel: string
@@ -57,6 +65,11 @@ export function parseState(raw: unknown): AppState {
     cloneDir: str(r.cloneDir),
     scanDepth: typeof r.scanDepth === 'number' && r.scanDepth > 0 ? Math.floor(r.scanDepth) : 5,
     autostart: r.autostart === true,
+    welcome: r.welcome !== false,
+    trayKeep: r.trayKeep !== false,
+    tray: r.tray === true,
+    terminal: str(r.terminal),
+    cmderPath: str(r.cmderPath),
     version: str(r.version),
     buildId: str(r.buildId),
     channel: str(r.channel),

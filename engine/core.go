@@ -49,6 +49,10 @@ type Config struct {
 	Collections []Collection        `json:"collections,omitempty"`
 	// ScanDepth is how many folder levels below each scan folder are searched (0 means the default).
 	ScanDepth int `json:"scanDepth,omitempty"`
+	// Welcome is true once the first-run steps were finished or skipped.
+	Welcome bool `json:"welcome,omitempty"`
+	// KeepTray is nil until chosen, which means on: closing the window keeps Repodeck running in the tray.
+	KeepTray *bool `json:"keepTray,omitempty"`
 }
 
 const credKey = "credential.https://github.com.username"

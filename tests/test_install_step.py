@@ -12,9 +12,19 @@ class InstallStep(unittest.TestCase):
     """The Tauri side cannot be compiled on every machine, so these checks guard the wiring between the parts."""
 
     def test_the_command_is_registered_and_the_window_calls_the_same_name(self):
-        self.assertIn("generate_handler![engine_info, install_update]", MAIN)
+        self.assertIn("generate_handler![engine_info, install_update, set_keep_in_tray]", MAIN)
         ui = (ROOT / "ui/src/api/update.ts").read_text(encoding="utf-8")
         self.assertIn("invoke('install_update'", ui)
+        tray = (ROOT / "ui/src/tray.ts").read_text(encoding="utf-8")
+        self.assertIn("invoke('set_keep_in_tray'", tray)
+
+    def test_a_second_copy_of_the_app_ends_with_the_code_the_engine_uses(self):
+        go = (ROOT / "engine/nativetray.go").read_text(encoding="utf-8")
+        rs = (ROOT / "src-tauri/src/engine.rs").read_text(encoding="utf-8")
+        self.assertIn("const exitAlreadyRunning = 3", go)
+        self.assertIn("pub const EXIT_ALREADY_RUNNING: i32 = 3;", rs)
+        self.assertIn("engine::ALREADY_RUNNING", MAIN)
+        self.assertLess(MAIN.index("engine::ALREADY_RUNNING"), MAIN.index("tauri::Builder"))  # it ends before any window exists
 
     def test_the_path_is_checked_before_anything_runs(self):
         body = MAIN[MAIN.index("fn install_update"):]

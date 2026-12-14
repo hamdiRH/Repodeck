@@ -16,20 +16,22 @@ export function BrowseDialog({ mode, start, ask, onPick, onClose }: Props) {
   const [problem, setProblem] = useState('')
   const [chosen, setChosen] = useState('')
   const alive = useRef(true)
+  const seq = useRef(0)
 
   const open = async (path: string) => {
+    const mine = ++seq.current // a newer request makes this one stale, so a slow first listing cannot overwrite what the person typed
     setLoading(true)
     setProblem('')
     try {
       const l = parseListing(await ask('browse', { path, files: mode === 'file' }))
-      if (!alive.current) return
+      if (!alive.current || mine !== seq.current) return
       setList(l)
       setTyped(l.path)
       setChosen('')
     } catch (e) {
-      if (alive.current) setProblem(reason(e))
+      if (alive.current && mine === seq.current) setProblem(reason(e))
     } finally {
-      if (alive.current) setLoading(false)
+      if (alive.current && mine === seq.current) setLoading(false)
     }
   }
   useEffect(() => {
@@ -86,11 +88,11 @@ export function BrowseDialog({ mode, start, ask, onPick, onClose }: Props) {
 }
 
 /** A "Browse" button that opens the chooser and hands back the chosen path. */
-export function BrowseButton({ mode, start, ask, onPick, disabled, testid, label }: { mode: 'folder' | 'file'; start: string; ask: Ask; onPick: (path: string) => void; disabled?: boolean; testid: string; label: string }) {
+export function BrowseButton({ mode, start, ask, onPick, disabled, testid, label, text }: { mode: 'folder' | 'file'; start: string; ask: Ask; onPick: (path: string) => void; disabled?: boolean; testid: string; label: string; text?: string }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" className="btn" data-testid={testid} disabled={disabled} aria-label={label} onClick={() => setOpen(true)}>{t('browse.button')}</button>
+      <button type="button" className="btn" data-testid={testid} disabled={disabled} aria-label={label} onClick={() => setOpen(true)}>{text ?? t('browse.button')}</button>
       {open && <BrowseDialog mode={mode} start={start} ask={ask} onPick={(p) => { setOpen(false); onPick(p) }} onClose={() => setOpen(false)} />}
     </>
   )

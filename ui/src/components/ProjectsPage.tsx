@@ -1,25 +1,28 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { NavItem } from '../nav'
 import type { AppState, Project } from '../api/state'
+import { EmptyState } from './EmptyState'
 import { t, tn } from '../i18n'
 import { NO_FILTERS, STATUS_FILTERS, accountLabelOf, statusOf, tagCounts, visibleProjects, type Filters, type GitInfo, type StatusFilter } from '../projects'
 import type { ScanResult } from '../scan'
 import { useGitStatus } from '../useGitStatus'
 import { workspaceHash } from '../workspace'
 import { betterAccount, accountName } from '../clone'
+import { BrowseButton } from './BrowseDialog'
 import { CloneDialog } from './CloneDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { PageHead } from './Page'
 import { ProjectEditDialog } from './ProjectEditDialog'
 import { ScanDialog } from './ScanDialog'
+import { doFromHash } from '../dashboard'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
-type Props = { item: NavItem; connected: boolean; state: AppState | null; ask: Ask; refresh: () => Promise<void> }
+type Props = { item: NavItem; connected: boolean; state: AppState | null; ask: Ask; refresh: () => Promise<void>; hash?: string }
 
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** The Projects screen: scan, search and filters, and the list with status, account, tags and favourites. */
-export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
+export function ProjectsPage({ item, connected, state, ask, refresh, hash = ''}: Props) {
   const [scanning, setScanning] = useState(false)
   const [cloning, setCloning] = useState(false)
   const [last, setLast] = useState<ScanResult | null>(null)
@@ -27,6 +30,14 @@ export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
   const [editing, setEditing] = useState<Project | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [problem, setProblem] = useState('')
+  // The Dashboard's quick actions arrive as #/projects?do=clone or ?do=scan: open that window once, then clear the address.
+  const wanted = doFromHash(hash)
+  useEffect(() => {
+    if (!wanted || !state) return
+    if (wanted === 'clone') setCloning(true)
+    if (wanted === 'scan') setScanning(true)
+    if (typeof history !== 'undefined') history.replaceState(null, '', '#/projects')
+  }, [wanted, !!state])
   const status = useGitStatus(state ? state.projects.map((p) => p.path) : null, ask)
 
   const shown = useMemo(() => (state ? visibleProjects(state, status.git, filters) : []), [state, status.git, filters])
@@ -60,6 +71,15 @@ export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
     setProblem('')
     try { await ask('assign', { path: p.path, id }) } catch (e) { setProblem(reason(e)) } finally { await refresh() }
   }
+  /** The folder was moved: point the project at its new place. Nothing on disk is changed. */
+  const locate = async (p: Project, to: string) => {
+    setProblem('')
+    try { await ask('relocate-project', { path: p.path, to }) } catch (e) { setProblem(t('projects.moved.failed', { reason: reason(e) })) } finally { await refresh() }
+  }
+  const removeMissing = async (p: Project) => {
+    setProblem('')
+    try { await ask('remove-project', { path: p.path }) } catch (e) { setProblem(reason(e)) } finally { await refresh() }
+  }
   const deleteCollection = async () => {
     try { await ask('collection-delete', { id: filters.collection }) } finally { await refresh() }
     setFilters({ ...filters, collection: '' })
@@ -76,10 +96,10 @@ export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
       {problem && <p className="bad" role="alert" data-testid="projects-problem">{t('projects.error', { reason: problem })}</p>}
 
       {state && count === 0 && (
-        <div className="card empty" data-testid="projects-empty">
-          <h2>{t('projects.empty.title')}</h2>
-          <p className="muted">{t('projects.empty.body')}</p>
-        </div>
+        <EmptyState icon="folder" testid="projects-empty" title={t('projects.empty.title')} body={t('projects.empty.body')}>
+          <button type="button" className="btn-primary" data-testid="empty-scan" onClick={() => setScanning(true)}>{t('projects.scan')}</button>
+          <button type="button" className="btn" data-testid="empty-clone" onClick={() => setCloning(true)}>{t('projects.clone')}</button>
+        </EmptyState>
       )}
       {state && (
         <p className="muted" data-testid="projects-scaninfo">
@@ -115,7 +135,7 @@ export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
           {status.error && <p className="bad" role="alert" data-testid="status-error">{t('projects.error', { reason: status.error })}</p>}
           {shown.length === 0 && <div className="card" data-testid="projects-nomatch"><p className="muted">{t('projects.noMatch')}</p></div>}
           <ul className="account-list" aria-label={t('projects.list')} data-testid="projects-list">
-            {shown.map((p) => <ProjectRow key={p.path} p={p} state={state} git={status.git[p.path]} loading={status.loading} onFavorite={() => void toggleFavorite(p)} onEdit={() => setEditing(p)} onAccount={(id) => void setAccount(p, id)} />)}
+            {shown.map((p) => <ProjectRow key={p.path} p={p} state={state} git={status.git[p.path]} loading={status.loading} onFavorite={() => void toggleFavorite(p)} onEdit={() => setEditing(p)} onAccount={(id) => void setAccount(p, id)} onLocate={(to) => void locate(p, to)} onRemove={() => void removeMissing(p)} ask={ask} />)}
           </ul>
         </>
       )}
@@ -133,7 +153,7 @@ export function ProjectsPage({ item, connected, state, ask, refresh }: Props) {
   )
 }
 
-function ProjectRow({ p, state, git, loading, onFavorite, onEdit, onAccount }: { p: Project; state: AppState; git: GitInfo | undefined; loading: boolean; onFavorite: () => void; onEdit: () => void; onAccount: (id: string) => void }) {
+function ProjectRow({ p, state, git, loading, onFavorite, onEdit, onAccount, onLocate, onRemove, ask }: { p: Project; ask: Ask; onLocate: (to: string) => void; onRemove: () => void; state: AppState; git: GitInfo | undefined; loading: boolean; onFavorite: () => void; onEdit: () => void; onAccount: (id: string) => void }) {
   const fav = state.favorites.includes(p.path)
   const kind = statusOf(p, git)
   const acct = accountLabelOf(p, state)
@@ -162,6 +182,18 @@ function ProjectRow({ p, state, git, loading, onFavorite, onEdit, onAccount }: {
         )}
       </div>
       <span className="spacer" />
+      {p.missing ? (
+        <div className="project-moved" data-testid="project-moved">
+          <span className="pill bad" data-testid="project-status">{text}</span>
+          <strong className="warn">{t('projects.moved.title')}</strong>
+          <p className="muted small">{t('projects.moved.body')}</p>
+          <div className="row">
+            <BrowseButton mode="folder" start={p.path} ask={ask} testid="project-locate" label={t('projects.moved.locate.aria', { name: p.name })} text={t('projects.moved.locate')} onPick={onLocate} />
+            <button type="button" className="btn" data-testid="project-remove-missing" aria-label={t('projects.moved.remove.aria', { name: p.name })} onClick={onRemove}>{t('projects.moved.remove')}</button>
+          </div>
+          <button type="button" className="btn small" data-testid="project-edit" aria-label={t('projects.edit.aria', { name: p.name })} onClick={onEdit}>{t('projects.edit')}</button>
+        </div>
+      ) : (
       <div className="account-side">
         <div className="row">
           {git?.branch && <span className="chip mono" data-testid="project-branch">{git.branch}</span>}
@@ -184,6 +216,7 @@ function ProjectRow({ p, state, git, loading, onFavorite, onEdit, onAccount }: {
         {!p.missing && <a className="btn" data-testid="project-workspace" href={workspaceHash(p.path)} aria-label={t('projects.workspace.aria', { name: p.name })}>{t('projects.workspace')}</a>}
         <button type="button" className="btn" data-testid="project-edit" aria-label={t('projects.edit.aria', { name: p.name })} onClick={onEdit}>{t('projects.edit')}</button>
       </div>
+      )}
     </li>
   )
 }

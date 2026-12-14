@@ -83,3 +83,95 @@ test('components have no hard-coded visible text', () => {
   }
   assert.deepEqual(bad, [])
 })
+
+const slotsSubset = (a: string, b: string) => slotsOf(a).split(',').filter(Boolean).every((x) => slotsOf(b).split(',').includes(x))
+const slotsOf = (s: string) => [...s.matchAll(/\{([a-zA-Z]+)\}/g)].map((m) => m[1]!).sort().join(',')
+
+test('French has a text for every key, with the same {slots} as English', async () => {
+  const { fr } = await import('../../src/i18n/fr')
+  const missing = Object.keys(en).filter((k) => !(k in fr))
+  assert.deepEqual(missing, [], `no French text for: ${missing.slice(0, 5).join(', ')}`)
+  assert.deepEqual(Object.keys(fr).filter((k) => !(k in en)), [], 'French has a key that English does not')
+  for (const [k, v] of Object.entries(fr)) {
+    assert.ok(v.trim().length > 0, `${k} is empty in French`)
+    assert.equal(slotsOf(v), slotsOf(en[k as TextKey]), `${k}: the {slots} differ from English`)
+  }
+})
+
+test('French keeps the brand and the Git words, and does not leave English sentences behind', async () => {
+  const { fr } = await import('../../src/i18n/fr')
+  assert.equal(fr['app.name'], 'Repodeck')
+  const same = Object.entries(fr).filter(([k, v]) => v === en[k as TextKey] && v.split(' ').length >= 4)
+  assert.deepEqual(same.map(([k]) => k), [], 'these long texts are still English')
+})
+
+test('French says "one" for 0 and 1, English only for 1', async () => {
+  const { fr } = await import('../../src/i18n/fr')
+  const { localeOf, isOne } = await import('../../src/i18n')
+  assert.equal(isOne(0, 'fr'), true)
+  assert.equal(isOne(1, 'fr'), true)
+  assert.equal(isOne(2, 'fr'), false)
+  assert.equal(isOne(0, 'en'), false)
+  assert.equal(isOne(1, 'en'), true)
+  registerLocale('fr', fr)
+  setLocale('fr')
+  assert.equal(tn('accounts.count', 0), '0 compte')
+  assert.equal(tn('accounts.count', 3), '3 comptes')
+  setLocale('en')
+  assert.equal(tn('accounts.count', 0), '0 accounts')
+  assert.equal(localeOf('fr'), 'fr')
+  assert.equal(localeOf('xx'), 'en')
+  assert.equal(localeOf(undefined), 'en')
+})
+
+test('Arabic has a text for every key, with the same {slots} as English; .two forms are only for counts', async () => {
+  const { ar } = await import('../../src/i18n/ar')
+  const table = ar as Record<string, string>
+  const missing = Object.keys(en).filter((k) => !(k in table))
+  assert.deepEqual(missing, [], `no Arabic text for: ${missing.slice(0, 5).join(', ')}`)
+  for (const [k, v] of Object.entries(table)) {
+    assert.ok(v.trim().length > 0, `${k} is empty in Arabic`)
+    if (k.endsWith('.two')) {
+      assert.ok(`${k.slice(0, -4)}.one` in en, `${k} has no .one in English`)
+      assert.ok(slotsSubset(v, en[`${k.slice(0, -4)}.one` as TextKey]), `${k}: the {slots} differ`)
+      continue
+    }
+    assert.ok(k in en, `Arabic has a key English does not: ${k}`)
+    // Arabic says "one project" without the number, so a .one text may leave {n} out.
+    if (k.endsWith('.one')) assert.ok(slotsSubset(v, en[k as TextKey]), `${k}: the {slots} differ from English`)
+    else assert.equal(slotsOf(v), slotsOf(en[k as TextKey]), `${k}: the {slots} differ from English`)
+  }
+  assert.equal(table['app.name'], 'Repodeck')
+})
+
+test('Arabic uses the dual form for exactly 2, and writes right to left', async () => {
+  const { ar } = await import('../../src/i18n/ar')
+  const { dirOf } = await import('../../src/i18n')
+  registerLocale('ar', ar as Record<string, string>)
+  setLocale('ar')
+  assert.notEqual(tn('accounts.count', 2), tn('accounts.count', 3))
+  assert.ok(tn('accounts.count', 2).length > 0)
+  assert.equal(tn('accounts.count', 1), t('accounts.count.one', { n: 1 }))
+  assert.ok(!tn('accounts.count', 2).includes('{'))
+  setLocale('en')
+  assert.equal(dirOf('ar'), 'rtl')
+  assert.equal(dirOf('fr'), 'ltr')
+  assert.equal(dirOf('en'), 'ltr')
+})
+
+test('the pull request chip text follows each language\'s plural rule', async () => {
+  const { fr } = await import('../../src/i18n/fr')
+  const { ar } = await import('../../src/i18n/ar')
+  registerLocale('fr', fr)
+  registerLocale('ar', ar as Record<string, string>)
+  setLocale('en')
+  assert.equal(tn('top.pulls', 1), '1 open pull request')
+  assert.equal(tn('top.pulls', 4), '4 open pull requests')
+  setLocale('fr')
+  assert.equal(tn('top.pulls', 0), '0 pull request ouverte')
+  assert.equal(tn('top.pulls', 2), '2 pull requests ouvertes')
+  setLocale('ar')
+  assert.equal(tn('top.pulls', 2), 'pull requests مفتوحان')
+  assert.equal(tn('top.pulls', 5), '5 pull requests مفتوحة')
+  setLocale('en')
+})

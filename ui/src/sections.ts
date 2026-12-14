@@ -72,6 +72,12 @@ export function parsePulls(raw: unknown): Pulls {
   return { pulls, note }
 }
 
+/** What the top bar's chip shows: how many pull requests are open and how many of them are drafts. Nothing (null) while unknown, when GitHub could not answer, or when there are none. */
+export function pullChip(data: Pulls | null): { n: number; drafts: number } | null {
+  if (!data || data.note !== '' || data.pulls.length === 0) return null
+  return { n: data.pulls.length, drafts: data.pulls.filter((p) => p.draft).length }
+}
+
 export function filterPulls(pulls: Pull[], query: string): Pull[] {
   const q = query.trim().toLowerCase()
   return q === '' ? pulls : pulls.filter((p) => p.title.toLowerCase().includes(q) || p.branch.toLowerCase().includes(q) || p.author.toLowerCase().includes(q) || `#${p.number}`.includes(q))

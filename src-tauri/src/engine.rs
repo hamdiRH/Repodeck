@@ -95,6 +95,26 @@ pub fn extract_embedded(bytes: &[u8], dir: &Path) -> Result<PathBuf, String> {
     Ok(target)
 }
 
+/// What `Engine::start` says when another copy of Repodeck is already running. The new copy then ends quietly.
+pub const ALREADY_RUNNING: &str = "already running";
+
+/// The engine ends with this code when it finds the app already running (see exitAlreadyRunning in engine/nativetray.go).
+pub const EXIT_ALREADY_RUNNING: i32 = 3;
+
+/// What the engine is started with: headless, with the tray icon, and told which program Start with Windows must start.
+pub fn engine_args(data_dir: Option<&Path>, app_exe: Option<&Path>) -> Vec<std::ffi::OsString> {
+    let mut args: Vec<std::ffi::OsString> = vec!["--serve".into(), "--native-tray".into()];
+    if let Some(exe) = app_exe {
+        args.push("--app-exe".into());
+        args.push(exe.into());
+    }
+    if let Some(dir) = data_dir {
+        args.push("--data-dir".into());
+        args.push(dir.into());
+    }
+    args
+}
+
 pub struct Engine {
     child: Child,
     _stdin: ChildStdin, // keeping it open is what keeps the engine alive
@@ -102,12 +122,9 @@ pub struct Engine {
 }
 
 impl Engine {
-    pub fn start(path: &Path, timeout: Duration, data_dir: Option<&Path>) -> Result<Engine, String> {
+    pub fn start(path: &Path, timeout: Duration, data_dir: Option<&Path>, app_exe: Option<&Path>) -> Result<Engine, String> {
         let mut cmd = Command::new(path);
-        cmd.arg("--serve");
-        if let Some(dir) = data_dir {
-            cmd.arg("--data-dir").arg(dir);
-        }
+        cmd.args(engine_args(data_dir, app_exe));
         cmd
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -133,6 +150,14 @@ impl Engine {
         });
 
         match rx.recv_timeout(timeout) {
+            // The engine ended without saying it was ready: because another copy is running, or because it failed.
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                let code = child.wait().ok().and_then(|s| s.code());
+                Err(match code {
+                    Some(EXIT_ALREADY_RUNNING) => ALREADY_RUNNING.to_string(),
+                    _ => "the engine ended before it was ready".to_string(),
+                })
+            }
             Ok(line) => match parse_ready(&line) {
                 Ok(ready) => Ok(Engine { child, _stdin: stdin, ready }),
                 Err(e) => {
@@ -141,12 +166,18 @@ impl Engine {
                     Err(e)
                 }
             },
-            Err(_) => {
+            Err(mpsc::RecvTimeoutError::Timeout) => {
                 let _ = child.kill();
                 let _ = child.wait();
                 Err(format!("the engine did not say it was ready within {} seconds", timeout.as_secs()))
             }
         }
+    }
+
+    /// True when the engine ended by itself and cleanly: that is what Quit in the tray does, and then the app ends too.
+    /// A crash gives a non-zero code and does not count.
+    pub fn quit_by_tray(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(Some(status)) if status.success())
     }
 
     pub fn ready(&self) -> &Ready {
@@ -177,6 +208,33 @@ mod tests {
     use super::*;
 
     const LINE: &str = r#"{"buildId":"v0.2.0 · dev","event":"ready","port":53211,"token":"0123456789abcdef0123456789abcdef0123456789abcdef","version":"0.2.0"}"#;
+
+    #[test]
+    fn the_engine_is_started_with_the_tray_and_the_program_to_start_with_windows() {
+        let a: Vec<String> = engine_args(None, Some(Path::new("C:\\Repodeck\\Repodeck.exe"))).iter().map(|x| x.to_string_lossy().into_owned()).collect();
+        assert_eq!(a, ["--serve", "--native-tray", "--app-exe", "C:\\Repodeck\\Repodeck.exe"]);
+        let b: Vec<String> = engine_args(Some(Path::new("D:\\data")), None).iter().map(|x| x.to_string_lossy().into_owned()).collect();
+        assert_eq!(b, ["--serve", "--native-tray", "--data-dir", "D:\\data"]);
+    }
+
+    #[test]
+    fn the_exit_code_of_a_second_copy_matches_the_go_engine() {
+        assert_eq!(EXIT_ALREADY_RUNNING, 3); // exitAlreadyRunning in engine/nativetray.go
+        assert_eq!(ALREADY_RUNNING, "already running");
+    }
+
+    // Runs only when REPODECK_ENGINE_BIN points at a real engine (CI sets it). Fakes a second copy: the engine
+    // gets a fake program path, so it limits itself; the first one holds the lock, the second ends with code 3.
+    #[test]
+    #[cfg(windows)]
+    fn a_second_copy_ends_with_already_running() {
+        let Some(bin) = std::env::var_os("REPODECK_ENGINE_BIN") else { return };
+        let app = std::env::current_exe().unwrap();
+        let first = Engine::start(Path::new(&bin), Duration::from_secs(10), None, Some(&app)).expect("the first copy starts");
+        let second = Engine::start(Path::new(&bin), Duration::from_secs(10), None, Some(&app));
+        assert_eq!(second.err().as_deref(), Some(ALREADY_RUNNING));
+        drop(first);
+    }
 
     #[test]
     fn parses_a_ready_line() {
@@ -211,7 +269,7 @@ mod tests {
 
     #[test]
     fn a_missing_engine_gives_a_clear_error() {
-        let e = Engine::start(Path::new("/nonexistent/repodeck-engine"), Duration::from_secs(1), None).err().unwrap();
+        let e = Engine::start(Path::new("/nonexistent/repodeck-engine"), Duration::from_secs(1), None, None).err().unwrap();
         assert!(e.contains("cannot start the engine"), "{e}");
     }
 
@@ -277,7 +335,7 @@ mod tests {
     #[test]
     fn starts_the_real_engine_answers_health_and_stops_it() {
         let Some(bin) = std::env::var_os("REPODECK_ENGINE_BIN") else { return };
-        let engine = Engine::start(Path::new(&bin), Duration::from_secs(10), None).expect("engine starts");
+        let engine = Engine::start(Path::new(&bin), Duration::from_secs(10), None, None).expect("engine starts");
         let info = engine.info_json("portable");
         assert!(info.contains("\"baseUrl\":\"http://127.0.0.1:"), "{info}");
         assert!(info.contains("\"kind\":\"portable\"}"), "{info}");

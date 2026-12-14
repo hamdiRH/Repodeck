@@ -1,21 +1,30 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { NavItem } from '../nav'
 import { parseState, type AppState } from '../api/state'
 import { accountViews, type AccountView } from '../accounts'
 import { saveBody, type Draft } from '../addAccount'
 import { LOGIN_TEXT, SSH_TEXT } from '../health'
 import { useHealth } from '../useHealth'
+import { EmptyState } from './EmptyState'
 import { t, tn } from '../i18n'
 import { Avatar } from './Avatar'
 import { PageHead } from './Page'
 import { AddAccountDialog } from './AddAccountDialog'
+import { doFromHash } from '../dashboard'
 import { RemoveAccountDialog } from './RemoveAccountDialog'
 
-type Props = { item: NavItem; connected: boolean; state: AppState | null; error: string; ask: (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>; refresh: () => Promise<void> }
+type Props = { item: NavItem; connected: boolean; state: AppState | null; error: string; ask: (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>; refresh: () => Promise<void>; hash?: string }
 
 /** The Accounts screen: the list of accounts, or the empty state, and the Add account dialog. */
-export function AccountsPage({ item, connected, state, error, ask, refresh }: Props) {
+export function AccountsPage({ item, connected, state, error, ask, refresh, hash = '' }: Props) {
   const [adding, setAdding] = useState(false)
+  // The Dashboard's Add account arrives as #/accounts?do=add: open the window once, then clear the address.
+  const wanted = doFromHash(hash)
+  useEffect(() => {
+    if (wanted !== 'add' || !state) return
+    setAdding(true)
+    if (typeof history !== 'undefined') history.replaceState(null, '', '#/accounts')
+  }, [wanted, !!state])
   const [removing, setRemoving] = useState<AccountView | null>(null)
 
   /** Saves the new account, then (if asked) makes it the default. The list is reloaded even when the second step fails. */
@@ -91,10 +100,9 @@ export function AccountsPage({ item, connected, state, error, ask, refresh }: Pr
         </div>
       )}
       {state && views.length === 0 && (
-        <div className="card empty" data-testid="accounts-empty">
-          <h2>{t('accounts.empty.title')}</h2>
-          <p className="muted">{t('accounts.empty.body')}</p>
-        </div>
+        <EmptyState icon="user" testid="accounts-empty" title={t('accounts.empty.title')} body={t('accounts.empty.body')}>
+          <button type="button" className="btn-primary" data-testid="empty-add-account" onClick={() => setAdding(true)}>{t('accounts.add')}</button>
+        </EmptyState>
       )}
       {state && views.length > 0 && (
         <ul className="account-list" aria-label={t('accounts.list')} data-testid="accounts-list">

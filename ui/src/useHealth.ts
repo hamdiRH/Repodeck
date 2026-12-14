@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Account } from './api/state'
+import { useLoginNoticePosts } from './useNotices'
 import { checkAccount, parseConnections, type Health } from './health'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
@@ -42,5 +43,6 @@ export function useHealth(accounts: Account[] | null, ask: Ask) {
     if (fresh.length > 0) void check(fresh, false)
   }, [key])
 
+  useLoginNoticePosts(accounts, entries)
   return { entries, check }
 }
