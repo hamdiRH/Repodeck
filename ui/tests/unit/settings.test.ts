@@ -24,8 +24,8 @@ test('every label the page uses exists in English', () => {
   assert.equal(RULES.length, 7)
 })
 
-test('English and French can be chosen; Arabic waits for its texts and layout', () => {
-  assert.deepEqual(LANGS.filter((l) => l.ready).map((l) => l.id), ['en', 'fr'])
+test('English, French and Arabic can all be chosen', () => {
+  assert.deepEqual(LANGS.filter((l) => l.ready).map((l) => l.id), ['en', 'fr', 'ar'])
   assert.deepEqual(LANGS.map((l) => l.id), ['en', 'fr', 'ar'])
 })
 

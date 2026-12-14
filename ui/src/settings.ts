@@ -13,7 +13,7 @@ export const THEMES: { id: ThemePref; label: TextKey }[] = [
 export const LANGS: { id: string; label: string; ready: boolean }[] = [
   { id: 'en', label: 'English', ready: true },
   { id: 'fr', label: 'Français', ready: true },
-  { id: 'ar', label: 'عربي', ready: false },
+  { id: 'ar', label: 'العربية', ready: true },
 ]
 
 export const TERMINALS: { id: string; label: TextKey }[] = [
