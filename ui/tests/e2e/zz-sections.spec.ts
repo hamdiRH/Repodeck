@@ -135,12 +135,37 @@ test('when pull requests cannot be listed the column says why, and an empty list
   await expect(page.getByTestId('pulls-none')).toHaveCount(0)
 })
 
-test('with no open pull requests the section says so, and a folded section does not ask GitHub', async ({ page }) => {
+test('with no open pull requests the section says so, there is no chip, and a folded section still shares one GitHub call with the chip', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.setItem('repodeck-sections', '{"pulls":false}') } catch { /* blocked */ } })
   const sent = await open(page, { pulls: [], note: '' })
   await page.waitForTimeout(300)
-  expect(sent.query.filter((q) => q.git?.op === 'pulls').length).toBe(0)
+  expect(sent.query.filter((q) => q.git?.op === 'pulls').length).toBe(1)
+  await expect(page.getByTestId('ws-pulls-chip')).toHaveCount(0)
   await page.getByTestId('sec-pulls-fold').click()
   await expect(page.getByTestId('pulls-none')).toBeVisible()
+  expect(sent.query.filter((q) => q.git?.op === 'pulls').length).toBe(1) // opening the section does not ask again
+})
+
+test('the top bar chip counts the open pull requests, and a click opens and shows the Pull requests section', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('repodeck-sections', '{"pulls":false}') } catch { /* blocked */ } })
+  const sent = await open(page)
+  const chip = page.getByTestId('ws-pulls-chip')
+  await expect(chip).toHaveText('2 open pull requests')
+  await expect(chip).toHaveAttribute('title', '1 of them are drafts. Show the list.')
+  await expect(page.getByTestId('ws-pull')).toHaveCount(0) // the section is folded
+  await chip.click()
+  await expect(page.getByTestId('ws-pull')).toHaveCount(2)
   expect(sent.query.filter((q) => q.git?.op === 'pulls').length).toBe(1)
+})
+
+test('the chip says "1 open pull request" for one', async ({ page }) => {
+  await open(page, { pulls: [PULLS.pulls[0]], note: '' })
+  await expect(page.getByTestId('ws-pulls-chip')).toHaveText('1 open pull request')
+  await expect(page.getByTestId('ws-pulls-chip')).toHaveAttribute('title', 'Show the open pull requests of this project')
+})
+
+test('no chip when the GitHub CLI is missing', async ({ page }) => {
+  await open(page, { pulls: [], note: 'no-gh' })
+  await expect(page.getByTestId('pulls-note')).toBeVisible()
+  await expect(page.getByTestId('ws-pulls-chip')).toHaveCount(0)
 })

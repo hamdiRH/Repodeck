@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import type { NavItem } from '../nav'
 import type { AppState, Project } from '../api/state'
 import { accountLabelOf } from '../projects'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
+import { pullChip, type Pulls } from '../sections'
 import { workspaceHash, type WorkView } from '../workspace'
 import { parseBranchAnswer, stashBlocker } from '../branches'
 import { canSwitch } from '../sections'
@@ -12,13 +13,14 @@ import { Ico } from './Ico'
 import type { NoticeData } from './Notice'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
-type Props = { item: NavItem; project: Project; state: AppState; view: WorkView | null; path: string; ask: Ask; onChanged: () => void; onNotice: (n: NoticeData) => void; onCommand: (name: 'create' | 'stash' | 'pop') => void; children: ReactNode }
+type Props = { item: NavItem; project: Project; state: AppState; view: WorkView | null; path: string; ask: Ask; pulls: Pulls | null; onPulls: () => void; onChanged: () => void; onNotice: (n: NoticeData) => void; onCommand: (name: 'create' | 'stash' | 'pop') => void; children: ReactNode }
 
 /** The top bar of the Workspace board (reference: GitKraken, review point 5): project and branch pickers on the left, icon buttons with a label under them on the right. */
-export function TopBar({ item, project, state, view, path, ask, onChanged, onNotice, onCommand, children }: Props) {
+export function TopBar({ item, project, state, view, path, ask, pulls, onPulls, onChanged, onNotice, onCommand, children }: Props) {
   const acct = accountLabelOf(project, state)
   const stop = view ? stashBlocker(view) : 'branch.stash.none'
   const pop = view ? popTarget(view) : null
+  const chip = pullChip(pulls)
   return (
     <div className="page-head ws-top" data-testid="ws-top">
       <h1 id="page-title" className="sr-only">{t(item.label)}</h1>
@@ -28,6 +30,7 @@ export function TopBar({ item, project, state, view, path, ask, onChanged, onNot
         {view && <BranchPicker view={view} path={path} ask={ask} onChanged={onChanged} onNotice={onNotice} />}
         {view && view.ahead > 0 && <span className="pill ok" data-testid="ws-ahead">{t('ws.ahead', { n: view.ahead })}</span>}
         {view && view.behind > 0 && <span className="pill warn" data-testid="ws-behind">{t('ws.behind', { n: view.behind })}</span>}
+        {chip && <button type="button" className="pill info pr-chip" data-testid="ws-pulls-chip" title={chip.drafts > 0 ? t('top.pulls.drafts', { n: chip.drafts }) : t('top.pulls.hint')} onClick={onPulls}>{tn('top.pulls', chip.n)}</button>}
         {view && view.operation && <span className="pill warn" data-testid="ws-operation">{t('ws.operation', { name: view.operation })}</span>}
       </div>
       <span className="spacer" />
