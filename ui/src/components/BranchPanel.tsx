@@ -3,11 +3,11 @@ import { t } from '../i18n'
 import { actionsFor, filterRefs, nameProblem, parseBranchAnswer, stashBlocker, type Act } from '../branches'
 import type { Problem, Ref, WorkView } from '../workspace'
 import { canSwitch, filterPulls, isShown, jumpTarget, loadOpen, pullTarget, saveOpen, toggleOpen, type Pull, type SectionId } from '../sections'
-import { usePulls } from '../usePulls'
+import type { usePulls } from '../usePulls'
 import { popTarget, type TopCommand } from '../topbar'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
-type Props = { view: WorkView; path: string; ask: Ask; onChanged: () => void; onJump: (hash: string) => void; cmd?: TopCommand | null }
+type Props = { view: WorkView; path: string; ask: Ask; onChanged: () => void; onJump: (hash: string) => void; cmd?: TopCommand | null; pulls: ReturnType<typeof usePulls>; focusPulls?: number }
 type Dlg =
   | { kind: 'create'; from: Ref | null }
   | { kind: 'rename'; ref: Ref }
@@ -18,7 +18,7 @@ type Status = { tone: 'good' | 'warn' | 'bad'; text: string; problem: Problem | 
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** The left column of the workspace: find, switch, create, rename, delete, merge and rebase branches, and use stashes. */
-export function BranchPanel({ view, path, ask, onChanged, onJump, cmd = null }: Props) {
+export function BranchPanel({ view, path, ask, onChanged, onJump, cmd = null, pulls, focusPulls = 0 }: Props) {
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState('')
   const [dlg, setDlg] = useState<Dlg | null>(null)
@@ -29,7 +29,14 @@ export function BranchPanel({ view, path, ask, onChanged, onJump, cmd = null }: 
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const fold = (id: SectionId) => setOpen((o) => { const next = toggleOpen(o, id); saveOpen(next); return next })
-  const pulls = usePulls(path, isShown(open, 'pulls', filter), `${view.branch}|${view.head}`, ask)
+  // The top bar's pull request chip asks to see the list: open the section and bring it into view.
+  const seenFocus = useRef(focusPulls)
+  useEffect(() => {
+    if (focusPulls === seenFocus.current) return
+    seenFocus.current = focusPulls
+    setOpen((o) => { if (o.pulls) return o; const next = { ...o, pulls: true }; saveOpen(next); return next })
+    setTimeout(() => document.querySelector('[data-testid="sec-pulls-fold"]')?.scrollIntoView?.({ block: 'nearest' }), 0)
+  }, [focusPulls])
   const pullRows = filterPulls(pulls.data?.pulls ?? [], filter)
 
   const local = filterRefs(view.refs.filter((r) => r.kind === 'local'), filter)

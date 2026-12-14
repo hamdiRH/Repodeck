@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ALL_OPEN, canSwitch, filterPulls, isShown, jumpTarget, parseOpen, parsePulls, pullTarget, toggleOpen } from '../../src/sections'
+import { ALL_OPEN, canSwitch, filterPulls, isShown, jumpTarget, parseOpen, parsePulls, pullChip, pullTarget, toggleOpen } from '../../src/sections'
 import type { Commit, Ref } from '../../src/workspace'
 
 const commit = (hash: string, refs: string[] = []): Commit => ({ hash, parents: [], author: '', date: '', email: '', refs, subject: '', col: 0, lines: [] })
@@ -73,4 +73,13 @@ test('pullTarget prefers the branch on GitHub and falls back to the local one', 
   assert.equal(pullTarget(pull, [ref('feature', 'local', 'a1')], commits), 'a1')
   assert.equal(pullTarget(pull, [], commits), '')
   assert.equal(pullTarget({ ...pull, branch: 'v1' }, [ref('v1', 'tag', 'a1')], commits), '')
+})
+
+test('pullChip counts open pull requests and drafts, and shows nothing when unknown, failed or empty', () => {
+  const one = (n: number, draft = false) => ({ number: n, title: '', branch: '', author: '', draft, url: 'https://github.com/o/r/pull/' + n })
+  assert.equal(pullChip(null), null)
+  assert.equal(pullChip({ pulls: [], note: '' }), null)
+  assert.equal(pullChip({ pulls: [one(1)], note: 'failed' }), null)
+  assert.equal(pullChip({ pulls: [], note: 'no-gh' }), null)
+  assert.deepEqual(pullChip({ pulls: [one(1), one(2, true), one(3, true)], note: '' }), { n: 3, drafts: 2 })
 })

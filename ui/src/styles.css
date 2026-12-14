@@ -179,6 +179,8 @@ button { font: inherit; color: inherit; }
 .commit-head { display: flex; flex-direction: column; gap: 8px; }
 .ws-title { font-weight: 600; font-size: 15px; margin: 4px 0 0; word-break: break-word; }
 .commit-meta { align-items: center; gap: 8px; flex-wrap: wrap; }
+.pr-chip { border: 0; cursor: pointer; font-family: inherit; }
+.pr-chip:hover { filter: brightness(1.15); }
 .chip-pr { border: 1px solid var(--border-strong); border-radius: 999px; padding: 1px 10px; font-size: 12px; background: var(--surface-2); color: var(--link); cursor: pointer; font-family: inherit; }
 .who { display: flex; align-items: center; gap: 10px; }
 .who .avatar { width: 32px; height: 32px; font-size: 13px; }
