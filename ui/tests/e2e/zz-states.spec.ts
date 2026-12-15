@@ -51,10 +51,13 @@ test('no projects: the empty screen has Scan folders and Clone', async ({ page }
 
 test('a moved folder says so, and Locate folder points the project at its new place', async ({ page }) => {
   const m = await open(page, '#/projects', { repos: [proj('C:\\Code\\old', true), proj('C:\\Code\\fine')] })
-  const row = page.locator('[data-path="C:\\\\Code\\\\old"]')
+  await page.locator('[data-path="C:\\\\Code\\\\old"]').getByTestId('project-select').click()
+  const row = page.getByTestId('project-panel')
   await expect(row.getByTestId('project-moved')).toContainText('Folder was moved')
   await expect(row.getByTestId('project-workspace')).toHaveCount(0)
-  await expect(page.locator('[data-path="C:\\\\Code\\\\fine"]').getByTestId('project-moved')).toHaveCount(0)
+  await page.locator('[data-path="C:\\\\Code\\\\fine"]').getByTestId('project-select').click()
+  await expect(page.getByTestId('project-moved')).toHaveCount(0)
+  await page.locator('[data-path="C:\\\\Code\\\\old"]').getByTestId('project-select').click()
   await row.getByTestId('project-locate').click()
   await expect(page.getByTestId('browse-dialog')).toBeVisible()
   await page.getByTestId('browse-use').click()

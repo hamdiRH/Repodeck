@@ -292,7 +292,7 @@ test.describe('real engine', () => {
     for (const f of ['a.txt', 'b.txt']) {
       await page.getByTestId('conflicts-file').filter({ hasText: f }).getByRole('button').click()
       await expect(page.getByTestId('conflicts-file-name')).toHaveText(f)
-      expect(await lines(page, 'pane-mine')).toContain(f === 'a.txt' ? 'MINE' : 'b mine')
+      await expect.poll(() => lines(page, 'pane-mine')).toContain(f === 'a.txt' ? 'MINE' : 'b mine') // the pane fills a moment after the file name
       await page.getByTestId('keep-mine').click()
       await page.getByTestId('mark-solved').click()
     }
