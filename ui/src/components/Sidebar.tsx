@@ -46,6 +46,17 @@ export function Sidebar({ page, onNavigate, theme, onToggleTheme, engine, accoun
       </nav>
       <span className="spacer" />
       {closed ? (update.step === 'available' && <span className="update-dot" data-testid="update-dot" role="status" aria-label={t('update.available')} title={t('update.available')} />) : <UpdateCard state={update} onApply={onUpdate} />}
+      <div className="engine-row" data-testid="engine-status" data-state={engine.kind} title={engine.kind === 'offline' ? engine.reason : closed ? engineText : undefined}>
+        <span className={`dot ${engine.kind}`} aria-hidden="true" />
+        {closed ? <span className="sr-only">{engineText}</span> : engineText}
+      </div>
+      <div className="theme-row">
+        {!closed && <span>{t('theme.label')}</span>}
+        <button type="button" className={closed ? 'icon-btn theme-toggle' : 'theme-toggle pilled'} data-testid="theme-toggle" role="switch" aria-checked={theme === 'light'} aria-label={t('theme.lightAria')} title={themeName} onClick={onToggleTheme}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={themeIcon(theme)} /></svg>
+          {!closed && <span className="theme-pill" data-testid="theme-name">{theme === 'light' ? t('theme.light') : t('theme.dark')}</span>}
+        </button>
+      </div>
       {account && (
         <div className="side-account" data-testid="side-account" data-account={account.id} title={t('side.account', { name: account.label || account.username })}>
           <Avatar username={account.username} color={account.color} initial={initialOf(account.label || account.username)} />
@@ -53,16 +64,6 @@ export function Sidebar({ page, onNavigate, theme, onToggleTheme, engine, accoun
           {closed && <span className="sr-only">{t('side.account', { name: account.label || account.username })}</span>}
         </div>
       )}
-      <div className="engine-row" data-testid="engine-status" data-state={engine.kind} title={engine.kind === 'offline' ? engine.reason : closed ? engineText : undefined}>
-        <span className={`dot ${engine.kind}`} aria-hidden="true" />
-        {closed ? <span className="sr-only">{engineText}</span> : engineText}
-      </div>
-      <div className="theme-row">
-        {!closed && <span>{t('theme.label')}</span>}
-        <button type="button" className="icon-btn theme-toggle" data-testid="theme-toggle" role="switch" aria-checked={theme === 'light'} aria-label={t('theme.lightAria')} title={themeName} onClick={onToggleTheme}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={themeIcon(theme)} /></svg>
-        </button>
-      </div>
     </aside>
   )
 }

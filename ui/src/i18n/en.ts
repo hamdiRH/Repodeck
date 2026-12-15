@@ -89,7 +89,7 @@ export const en = {
   'set.theme.light': 'Light',
   'set.theme.system': 'System',
   'set.lang': 'Language',
-  'set.lang.d': 'Changes at once. Messages that come from Git or GitHub stay in English. Arabic is coming and will flip the layout right to left.',
+  'set.lang.d': 'Changes at once. Messages that come from Git or GitHub stay in English.',
   'set.updates': 'Updates',
   'set.version': 'You have {version}',
   'set.version.d': 'Channel: {channel}. The channel is part of the build you installed.',
