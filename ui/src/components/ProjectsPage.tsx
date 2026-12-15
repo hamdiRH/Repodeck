@@ -3,16 +3,15 @@ import type { NavItem } from '../nav'
 import type { AppState, Project } from '../api/state'
 import { EmptyState } from './EmptyState'
 import { t, tn } from '../i18n'
-import { NO_FILTERS, STATUS_FILTERS, accountLabelOf, statusOf, tagCounts, visibleProjects, type Filters, type GitInfo, type StatusFilter } from '../projects'
+import { NO_FILTERS, STATUS_FILTERS, pageButtons, pageOf, tagCounts, visibleProjects, type Filters, type StatusFilter } from '../projects'
 import type { ScanResult } from '../scan'
 import { useGitStatus } from '../useGitStatus'
-import { workspaceHash } from '../workspace'
-import { betterAccount, accountName } from '../clone'
-import { BrowseButton } from './BrowseDialog'
 import { CloneDialog } from './CloneDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { PageHead } from './Page'
 import { ProjectEditDialog } from './ProjectEditDialog'
+import { ProjectPanel } from './ProjectPanel'
+import { ProjectRow } from './ProjectRow'
 import { ScanDialog } from './ScanDialog'
 import { doFromHash } from '../dashboard'
 
@@ -30,6 +29,8 @@ export function ProjectsPage({ item, connected, state, ask, refresh, hash = ''}:
   const [editing, setEditing] = useState<Project | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [problem, setProblem] = useState('')
+  const [selected, setSelected] = useState('')
+  const [page, setPage] = useState(1)
   // The Dashboard's quick actions arrive as #/projects?do=clone or ?do=scan: open that window once, then clear the address.
   const wanted = doFromHash(hash)
   useEffect(() => {
@@ -42,10 +43,16 @@ export function ProjectsPage({ item, connected, state, ask, refresh, hash = ''}:
 
   const shown = useMemo(() => (state ? visibleProjects(state, status.git, filters) : []), [state, status.git, filters])
   const tags = useMemo(() => (state ? tagCounts(state) : []), [state])
+  const paged = pageOf(shown, page)
+  // The panel shows the chosen project; before any choice, or when it is filtered out, the first one of the list.
+  const chosen = shown.find((p) => p.path === selected) ?? shown[0] ?? null
+  const favCount = state ? state.projects.filter((p) => state.favorites.includes(p.path)).length : 0
+  useEffect(() => { setPage(1) }, [filters])
   const count = state ? state.projects.length : 0
   const filtered = filters.query.trim() !== '' || filters.status !== 'all' || filters.favorites || filters.tag !== '' || filters.collection !== ''
   const collection = state?.collections.find((c) => c.id === filters.collection)
   const set = (p: Partial<Filters>) => setFilters({ ...filters, ...p })
+  const goPage = (n: number) => setPage(n)
 
   const toggleFavorite = async (p: Project) => {
     setProblem('')
@@ -110,6 +117,10 @@ export function ProjectsPage({ item, connected, state, ask, refresh, hash = ''}:
 
       {state && count > 0 && (
         <>
+          <div className="row chips" role="group" aria-label={t('projects.chips')} data-testid="projects-chips">
+            <button type="button" className={!filters.favorites ? 'chipbtn on' : 'chipbtn'} data-testid="filter-all" aria-pressed={!filters.favorites} onClick={() => set({ favorites: false })}>{t('projects.chip.all', { n: count })}</button>
+            <button type="button" className={filters.favorites ? 'chipbtn on' : 'chipbtn'} data-testid="filter-favorites" aria-pressed={filters.favorites} onClick={() => set({ favorites: !filters.favorites })}>{t('projects.chip.favorites', { n: favCount })}</button>
+          </div>
           <div className="toolbar" data-testid="projects-toolbar">
             <input type="search" className="grow" data-testid="projects-search" aria-label={t('projects.search')} placeholder={t('projects.search.placeholder')} value={filters.query} autoComplete="off" onChange={(e: { target: { value: string } }) => set({ query: e.target.value })} />
             <select data-testid="filter-status" aria-label={t('projects.filter.status')} value={filters.status} onChange={(e: { target: { value: string } }) => set({ status: e.target.value as StatusFilter })}>
@@ -123,7 +134,6 @@ export function ProjectsPage({ item, connected, state, ask, refresh, hash = ''}:
               <option value="">{t('projects.filter.anyCollection')}</option>
               {state.collections.map((c) => <option key={c.id} value={c.id}>{`${c.name} (${c.paths.length})`}</option>)}
             </select>
-            <label className="check"><input type="checkbox" data-testid="filter-favorites" checked={filters.favorites} onChange={(e: { target: { checked: boolean } }) => set({ favorites: e.target.checked })} /><span>{t('projects.filter.favorites')}</span></label>
             <button type="button" className="btn" data-testid="projects-refresh" disabled={status.loading} onClick={() => void status.refresh()}>{status.loading ? t('projects.refreshing') : t('projects.refresh')}</button>
           </div>
           <div className="row health-bar">
@@ -134,9 +144,23 @@ export function ProjectsPage({ item, connected, state, ask, refresh, hash = ''}:
           </div>
           {status.error && <p className="bad" role="alert" data-testid="status-error">{t('projects.error', { reason: status.error })}</p>}
           {shown.length === 0 && <div className="card" data-testid="projects-nomatch"><p className="muted">{t('projects.noMatch')}</p></div>}
-          <ul className="account-list" aria-label={t('projects.list')} data-testid="projects-list">
-            {shown.map((p) => <ProjectRow key={p.path} p={p} state={state} git={status.git[p.path]} loading={status.loading} onFavorite={() => void toggleFavorite(p)} onEdit={() => setEditing(p)} onAccount={(id) => void setAccount(p, id)} onLocate={(to) => void locate(p, to)} onRemove={() => void removeMissing(p)} ask={ask} />)}
-          </ul>
+          <div className="projects-grid">
+            <div className="plist">
+              <ul className="account-list compact" aria-label={t('projects.list')} data-testid="projects-list">
+                {paged.items.map((p) => <ProjectRow key={p.path} p={p} state={state} git={status.git[p.path]} loading={status.loading} selected={chosen?.path === p.path} onSelect={() => setSelected(p.path)} onFavorite={() => void toggleFavorite(p)} />)}
+              </ul>
+              {paged.pages > 1 && (
+                <nav className="row pager" aria-label={t('projects.pages')} data-testid="projects-pager">
+                  <span className="muted small" data-testid="projects-range">{t('projects.range', { from: paged.from, to: paged.to, total: shown.length })}</span>
+                  <span className="spacer" />
+                  {pageButtons(paged.page, paged.pages).map((n, i) => n === 0
+                    ? <span key={`gap${i}`} className="muted" aria-hidden="true">…</span>
+                    : <button key={n} type="button" className={n === paged.page ? 'chipbtn on' : 'chipbtn'} data-testid="projects-page" aria-label={t('projects.page', { n })} aria-current={n === paged.page ? 'page' : undefined} onClick={() => goPage(n)}>{n}</button>)}
+                </nav>
+              )}
+            </div>
+            {chosen && <ProjectPanel p={chosen} state={state} git={status.git[chosen.path]} ask={ask} onEdit={() => setEditing(chosen)} onAccount={(id) => void setAccount(chosen, id)} onLocate={(to) => void locate(chosen, to)} onRemove={() => void removeMissing(chosen)} />}
+          </div>
         </>
       )}
 
@@ -150,73 +174,5 @@ export function ProjectsPage({ item, connected, state, ask, refresh, hash = ''}:
           failed={(r) => t('projects.error', { reason: r })} onConfirm={deleteCollection} onClose={() => setDeleting(false)} />
       )}
     </section>
-  )
-}
-
-function ProjectRow({ p, state, git, loading, onFavorite, onEdit, onAccount, onLocate, onRemove, ask }: { p: Project; ask: Ask; onLocate: (to: string) => void; onRemove: () => void; state: AppState; git: GitInfo | undefined; loading: boolean; onFavorite: () => void; onEdit: () => void; onAccount: (id: string) => void }) {
-  const fav = state.favorites.includes(p.path)
-  const kind = statusOf(p, git)
-  const acct = accountLabelOf(p, state)
-  const better = betterAccount(p, state)
-  const tags = state.tags[p.path] ?? []
-  const cols = state.collections.filter((c) => c.paths.includes(p.path))
-  const text =
-    kind === 'changed' ? t('status.changed', { n: git?.changed ?? 0 })
-    : kind === 'behind' ? t('status.behind', { n: git?.behind ?? 0 })
-    : kind === 'ahead' ? t('status.ahead', { n: git?.ahead ?? 0 })
-    : kind === 'unknown' ? t('status.unknown')
-    : t(`status.${kind}`)
-  const tone = kind === 'clean' ? 'ok' : kind === 'missing' || kind === 'error' ? 'bad' : kind === 'unknown' ? 'muted' : 'warn'
-  return (
-    <li className="card project" data-testid="project-row" data-path={p.path} data-status={kind} data-loading={loading && kind === 'unknown'}>
-      <button type="button" className={fav ? 'star on' : 'star'} data-testid="favorite" aria-pressed={fav} aria-label={t(fav ? 'projects.favorite.remove' : 'projects.favorite.add', { name: p.name })} onClick={onFavorite}>{fav ? '★' : '☆'}</button>
-      <div className="account-main">
-        <strong data-testid="project-name">{p.name}</strong>
-        <span className="muted mono">{p.github || p.path}</span>
-        <span className="muted mono small" title={p.path}>{p.path}</span>
-        {(tags.length > 0 || cols.length > 0) && (
-          <div className="row">
-            {tags.map((x) => <span key={x} className="chip" data-testid="project-tag">{x}</span>)}
-            {cols.map((c) => <span key={c.id} className="chip alt" data-testid="project-collection">{c.name}</span>)}
-          </div>
-        )}
-      </div>
-      <span className="spacer" />
-      {p.missing ? (
-        <div className="project-moved" data-testid="project-moved">
-          <span className="pill bad" data-testid="project-status">{text}</span>
-          <strong className="warn">{t('projects.moved.title')}</strong>
-          <p className="muted small">{t('projects.moved.body')}</p>
-          <div className="row">
-            <BrowseButton mode="folder" start={p.path} ask={ask} testid="project-locate" label={t('projects.moved.locate.aria', { name: p.name })} text={t('projects.moved.locate')} onPick={onLocate} />
-            <button type="button" className="btn" data-testid="project-remove-missing" aria-label={t('projects.moved.remove.aria', { name: p.name })} onClick={onRemove}>{t('projects.moved.remove')}</button>
-          </div>
-          <button type="button" className="btn small" data-testid="project-edit" aria-label={t('projects.edit.aria', { name: p.name })} onClick={onEdit}>{t('projects.edit')}</button>
-        </div>
-      ) : (
-      <div className="account-side">
-        <div className="row">
-          {git?.branch && <span className="chip mono" data-testid="project-branch">{git.branch}</span>}
-          <span className={tone === 'muted' ? 'muted' : `pill ${tone}`} data-testid="project-status">{text}</span>
-        </div>
-        <div className="row">
-          <span className="muted" data-testid="project-account">{acct.label ? (acct.isDefault ? t('projects.account.default', { label: acct.label }) : acct.label) : t('projects.account.none')}</span>
-          {p.warnings.length > 0 && <span className="pill warn" data-testid="project-warnings" title={p.warnings.join('\n')}>{tn('projects.warning', p.warnings.length)}</span>}
-        </div>
-        <select data-testid="project-account-select" aria-label={t('projects.account.change', { name: p.name })} value={p.account} disabled={p.missing} onChange={(e: { target: { value: string } }) => onAccount(e.target.value)}>
-          <option value="">{t('projects.account.follow', { label: state.accounts.find((a) => a.id === state.defaultAccount) ? accountName(state.accounts.find((a) => a.id === state.defaultAccount)!) : '-' })}</option>
-          {state.accounts.map((a) => <option key={a.id} value={a.id}>{accountName(a)}</option>)}
-        </select>
-        {better && !p.missing && (
-          <div className="row" data-testid="project-better">
-            <small className="warn">{t('projects.account.hint', { owner: p.github.split('/')[0] ?? '', label: acct.label || '-' })}</small>
-            <button type="button" className="btn" data-testid="project-use-better" aria-label={t('projects.account.use.aria', { label: accountName(better), name: p.name })} onClick={() => onAccount(better.id)}>{t('projects.account.use', { label: accountName(better) })}</button>
-          </div>
-        )}
-        {!p.missing && <a className="btn" data-testid="project-workspace" href={workspaceHash(p.path)} aria-label={t('projects.workspace.aria', { name: p.name })}>{t('projects.workspace')}</a>}
-        <button type="button" className="btn" data-testid="project-edit" aria-label={t('projects.edit.aria', { name: p.name })} onClick={onEdit}>{t('projects.edit')}</button>
-      </div>
-      )}
-    </li>
   )
 }

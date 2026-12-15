@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseState } from '../../src/api/state'
-import { NO_FILTERS, accountLabelOf, parseGitStatuses, parseTagInput, statusOf, tagCounts, visibleProjects, type GitInfo } from '../../src/projects'
+import { NO_FILTERS, PAGE_SIZE, accountLabelOf, pageButtons, pageOf, tileColor, tileLetter, parseGitStatuses, parseTagInput, statusOf, tagCounts, visibleProjects, type GitInfo } from '../../src/projects'
 
 const g = (o: Partial<GitInfo> = {}): GitInfo => ({ branch: 'main', changed: 0, ahead: 0, behind: 0, upstream: true, error: false, ...o })
 const state = parseState({
@@ -97,4 +97,35 @@ test('the account shown is the project\'s own, or the default marked as such', (
   assert.deepEqual(accountLabelOf(state.projects[1]!, state), { label: 'Work', isDefault: false })
   assert.deepEqual(accountLabelOf(state.projects[0]!, state), { label: 'Personal', isDefault: true })
   assert.deepEqual(accountLabelOf(state.projects[0]!, parseState({})), { label: '', isDefault: true })
+})
+
+test('pageOf cuts the list into pages of 12 and keeps a wrong page number inside the list', () => {
+  const list = Array.from({ length: 30 }, (_, i) => i)
+  assert.equal(PAGE_SIZE, 12)
+  assert.deepEqual(pageOf(list, 1), { items: list.slice(0, 12), page: 1, pages: 3, from: 1, to: 12 })
+  assert.deepEqual(pageOf(list, 3), { items: list.slice(24), page: 3, pages: 3, from: 25, to: 30 })
+  assert.equal(pageOf(list, 9).page, 3)
+  assert.equal(pageOf(list, 0).page, 1)
+  assert.equal(pageOf(list, Number.NaN).page, 1)
+  assert.deepEqual(pageOf([], 1), { items: [], page: 1, pages: 1, from: 0, to: 0 })
+})
+
+test('pageButtons keeps the first, the last and two either side of the current page, with a gap mark between', () => {
+  assert.deepEqual(pageButtons(1, 3), [1, 2, 3])
+  assert.deepEqual(pageButtons(1, 10), [1, 2, 3, 0, 10])
+  assert.deepEqual(pageButtons(5, 10), [1, 0, 3, 4, 5, 6, 7, 0, 10])
+  assert.deepEqual(pageButtons(10, 10), [1, 0, 8, 9, 10])
+})
+
+test('a project square takes its account colour, else a steady colour from its name, and the first letter', () => {
+  const s = parseState({ profiles: [{ id: 'a1', label: 'P', username: 'bob', color: '#8B6CFF' }, { id: 'a2', label: 'W', username: 'w', color: 'nope' }], default: 'a1', repos: [] })
+  const mine = { path: 'C:\\x\\api', name: 'api', github: '', ssh: false, account: '', warnings: [], missing: false }
+  assert.equal(tileColor(mine, s), '#8B6CFF')
+  const odd = { ...mine, account: 'a2' }
+  assert.match(tileColor(odd, s), /^#[0-9A-F]{6}$/)
+  assert.equal(tileColor(odd, s), tileColor(odd, s))
+  assert.equal(tileLetter('api'), 'A')
+  assert.equal(tileLetter('_3d-viewer'), '3')
+  assert.equal(tileLetter('émile'), 'É')
+  assert.equal(tileLetter('---'), '?')
 })
