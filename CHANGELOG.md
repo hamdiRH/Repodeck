@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.6.0 (in progress)
-- 
+- feat(ui): Design match 1, the shell (boards: Accounts, Projects, Settings; patch 0063; S6b-03). Buttons are 34 px high with 14 px padding, like the boards. Drop-down lists (Projects filters, the account choice in every project row, Settings) now have the app's own look with a small arrow, no more white browser boxes; tick boxes use the app colour; in Arabic the arrow moves to the left. The bottom of the sidebar follows the board: engine state, then *Theme* with a pill that names the theme (Dark or Light), then the account as a card. Fix: the English text under Language in Settings no longer says Arabic is coming. Differences on purpose: the engine state row stays (the boards have none, but it tells you when the engine stops); the counts next to the page title ("3 accounts", "7 projects") stay because they are used by tests and screen readers; the sidebar count badges (Projects, Accounts) wait for a decision on what the numbers mean. Tests: 5 browser tests (sidebar order, theme pill, button height, drop-down style, Arabic arrow), 1 unit (stale text); the old theme-button test now expects the pill. Full gap list: Project doc DESIGN-GAPS.md.
 
 ## 0.5.0
 - chore: 0.5.0 is closed for the end of Sprint 6 (Dashboard, Settings, Welcome, Tray, Notifications, error and empty states, French, Arabic, pull request chip). Tested by you on Windows on 14 Dec. Next lines go under 0.6.0 (Sprint 6b, design match).

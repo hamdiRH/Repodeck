@@ -175,3 +175,7 @@ test('the pull request chip text follows each language\'s plural rule', async ()
   assert.equal(tn('top.pulls', 5), '5 pull requests مفتوحة')
   setLocale('en')
 })
+
+test('no screen text promises a language that is already there ("coming")', () => {
+  for (const [k, v] of Object.entries(en)) assert.ok(!/\bcoming\b/i.test(String(v)) || !k.startsWith('set.lang'), `${k} still says something is coming`)
+})

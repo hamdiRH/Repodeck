@@ -150,12 +150,13 @@ test('the menu closes to icons, keeps working, and the choice is remembered', as
   await expect(page.getByText('Dashboard', { exact: true }).first()).toBeVisible()
 })
 
-test('the theme button is an icon with a name, also when the menu is closed', async ({ page }) => {
+test('the theme button is a pill with the theme name, and an icon with a name when the menu is closed', async ({ page }) => {
   const btn = page.getByTestId('theme-toggle')
-  await expect(btn).toHaveText('')
+  await expect(btn).toHaveText('Dark')
   await expect(btn).toHaveAttribute('title', 'Switch to the light theme')
   await expect(btn.locator('svg')).toHaveCount(1)
   await page.getByTestId('sidebar-toggle').click()
+  await expect(btn).toHaveText('')
   await btn.click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await expect(btn).toHaveAttribute('title', 'Switch to the dark theme')
