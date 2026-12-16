@@ -62,5 +62,17 @@ export function updateLine(u: UpdateState): UpdateLine {
   }
 }
 
+export const EDITORS: { id: string; label: TextKey }[] = [
+  { id: 'code', label: 'set.editor.code' },
+  { id: 'cursor', label: 'set.editor.cursor' },
+  { id: 'custom', label: 'set.editor.custom' },
+]
+
+/** True when the editor program box is needed. */
+export const needsEditorPath = (editor: string): boolean => editor === 'custom'
+
+/** The name on the Open in editor button of a project. A custom program is just called Editor. */
+export const editorLabel = (editor: string): TextKey => (editor === 'cursor' ? 'set.editor.cursor' : editor === 'custom' ? 'projp.editor' : 'set.editor.code')
+
 /** True when the Cmder path box is needed. */
 export const needsCmderPath = (terminal: string): boolean => terminal === 'cmder'

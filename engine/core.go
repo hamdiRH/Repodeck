@@ -55,6 +55,11 @@ type Config struct {
 	Welcome bool `json:"welcome,omitempty"`
 	// KeepTray is nil until chosen, which means on: closing the window keeps Repodeck running in the tray.
 	KeepTray *bool `json:"keepTray,omitempty"`
+	// Editor is what the Open in editor button starts: "" or "code" (VS Code), "cursor" or "custom" (the program in EditorPath).
+	Editor     string `json:"editor,omitempty"`
+	EditorPath string `json:"editorPath,omitempty"`
+	// UpdateAuto is nil until chosen, which means on: the window checks for updates by itself once a day.
+	UpdateAuto *bool `json:"updateAuto,omitempty"`
 }
 
 const credKey = "credential.https://github.com.username"

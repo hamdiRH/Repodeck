@@ -32,7 +32,7 @@ export function App() {
   const page = pageFromHash(hash)
   const { status, buildId } = useEngine()
   const data = useAppState(status)
-  const { state: update, apply: applyUpdate, check: checkUpdate } = useUpdate(status)
+  const { state: update, apply: applyUpdate, check: checkUpdate } = useUpdate(status, data.state ? data.state.updateAuto : null)
 
   // the language follows the saved choice. It is set before the screens draw, and the screens start again when it changes
   const lang = localeOf(data.state ? data.state.lang : '')

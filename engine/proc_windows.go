@@ -115,6 +115,41 @@ func killTree(c *exec.Cmd) {
 	k.Run()
 }
 
+// findCursor looks for the Cursor editor in its usual places.
+func findCursor() string {
+	tries := []string{filepath.Join(os.Getenv("LocalAppData"), `Programs\cursor\Cursor.exe`), filepath.Join(os.Getenv("ProgramFiles"), `Cursor\Cursor.exe`)}
+	if p, err := exec.LookPath("cursor.exe"); err == nil {
+		tries = append(tries, p)
+	}
+	for _, t := range tries {
+		if filepath.IsAbs(t) && isFile(t) {
+			return t
+		}
+	}
+	return ""
+}
+
+// openEditor starts the chosen editor on a project folder.
+func openEditor(kind, exePath, target string) error {
+	var exe string
+	switch kind {
+	case "cursor":
+		if exe = findCursor(); exe == "" {
+			return errors.New("Cursor was not found")
+		}
+	case "custom":
+		if !isFile(exePath) {
+			return errors.New("the editor program was not found: " + exePath)
+		}
+		exe = exePath
+	default:
+		if exe = findVSCode(); exe == "" {
+			return errors.New("VS Code was not found")
+		}
+	}
+	return exec.Command(exe, target).Start()
+}
+
 func openApp(app, target string) error {
 	switch app {
 	case "code":

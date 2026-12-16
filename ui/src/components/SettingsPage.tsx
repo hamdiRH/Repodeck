@@ -4,7 +4,7 @@ import type { AppState } from '../api/state'
 import type { UpdateState } from '../api/update'
 import { t, tn } from '../i18n'
 import type { ThemePref } from '../theme'
-import { LANGS, RULES, TERMINALS, THEMES, needsCmderPath, projectsIn, updateLine, withFolder, withoutFolder } from '../settings'
+import { EDITORS, LANGS, RULES, TERMINALS, THEMES, needsCmderPath, needsEditorPath, projectsIn, updateLine, withFolder, withoutFolder } from '../settings'
 import { PageHead } from './Page'
 import { BrowseButton } from './BrowseDialog'
 import { Ico } from './Ico'
@@ -31,10 +31,14 @@ const reason = (e: unknown): string => (e instanceof Error ? e.message : String(
 /** Settings (board: Settings). Every change is saved at once; there is no Save button except for the Cmder folder. */
 export function SettingsPage({ item, connected, state, ask, refresh, pref, onPref, update, onCheck, onApply, noticesPaused, onPauseNotices }: Props) {
   const [busy, setBusy] = useState('')
+  const [editorChoosing, setEditorChoosing] = useState(false)
   const [problem, setProblem] = useState('')
   const [cmder, setCmder] = useState(state?.cmderPath ?? '')
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+  const [editorPath, setEditorPath] = useState(state?.editorPath ?? '')
+  const savedEditorPath = state?.editorPath ?? ''
+  useEffect(() => { setEditorPath(savedEditorPath) }, [savedEditorPath])
   const savedCmder = state?.cmderPath ?? ''
   useEffect(() => { setCmder(savedCmder) }, [savedCmder])
 
@@ -89,6 +93,22 @@ export function SettingsPage({ item, connected, state, ask, refresh, pref, onPre
                 onChange={(e: { target: { checked: boolean } }) => onPauseNotices(e.target.checked)} />
             </div>
             <div className="set-row">
+              <div className="set-t"><div id="set-editor-l">{t('set.editor')}</div><div className="set-d">{t('set.editor.d')}</div></div>
+              <select className="sel" data-testid="set-editor" aria-labelledby="set-editor-l" value={state.editor} disabled={busy === 'editor'}
+                onChange={(e: { target: { value: string } }) => { const v = e.target.value; if (needsEditorPath(v) && editorPath.trim() === '') { setEditorChoosing(true); return } setEditorChoosing(false); void change('editor', 'editor-choice', { editor: v, editorPath: needsEditorPath(v) ? editorPath : '' }) }}>
+                {EDITORS.map((x) => <option key={x.id} value={x.id}>{t(x.label)}</option>)}
+              </select>
+            </div>
+            {(needsEditorPath(state.editor) || editorChoosing) && (
+              <div className="set-row" data-testid="set-editor-row">
+                <label className="set-t" htmlFor="set-editor-path">{t('set.editor.path')}</label>
+                <input id="set-editor-path" className="grow set-input" data-testid="set-editor-path" value={editorPath} spellCheck={false} autoComplete="off"
+                  onChange={(e: { target: { value: string } }) => setEditorPath(e.target.value)} />
+                <button type="button" className="btn" data-testid="set-editor-save" disabled={busy === 'editor' || editorPath.trim() === '' || (state.editor === 'custom' && editorPath === savedEditorPath)}
+                  onClick={() => { setEditorChoosing(false); void change('editor', 'editor-choice', { editor: 'custom', editorPath }) }}>{t('set.cmder.save')}</button>
+              </div>
+            )}
+            <div className="set-row">
               <div className="set-t"><div id="set-term-l">{t('set.terminal')}</div><div className="set-d">{t('set.terminal.d')}</div></div>
               <select className="sel" data-testid="set-terminal" aria-labelledby="set-term-l" value={terminal} disabled={busy === 'terminal'}
                 onChange={(e: { target: { value: string } }) => void change('terminal', 'terminal-choice', { terminal: e.target.value, cmderPath: needsCmderPath(e.target.value) ? cmder : '' })}>
@@ -131,6 +151,11 @@ export function SettingsPage({ item, connected, state, ask, refresh, pref, onPre
                 <div className="set-d">{t('set.version.d', { channel: state.channel })}</div>
               </div>
               <button type="button" className="btn" data-testid="set-check" disabled={update.step === 'checking' || update.step === 'working'} onClick={onCheck}>{t('set.check')}</button>
+            </div>
+            <div className="set-row">
+              <div className="set-t"><div id="set-auto-l">{t('set.auto')}</div><div className="set-d">{t('set.auto.d')}</div></div>
+              <input type="checkbox" role="switch" className="sw" data-testid="set-auto" aria-labelledby="set-auto-l" checked={state.updateAuto} disabled={busy === 'auto'}
+                onChange={(e: { target: { checked: boolean } }) => void change('auto', 'update-auto', { all: e.target.checked })} />
             </div>
             <div className="set-row">
               <div className={`set-t set-upd ${line.tone}`} role="status" data-testid="set-update-line" data-step={update.step}>{t(line.key, line.params)}</div>
