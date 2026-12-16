@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n'
-import { actionsFor, filterRefs, nameProblem, parseBranchAnswer, stashBlocker, type Act } from '../branches'
+import { actionsFor, branchTree, filterRefs, nameProblem, parseBranchAnswer, stashBlocker, type Act, type TreeNode } from '../branches'
 import type { Problem, Ref, WorkView } from '../workspace'
 import { canSwitch, filterPulls, isShown, jumpTarget, loadOpen, pullTarget, saveOpen, toggleOpen, type Pull, type SectionId } from '../sections'
 import type { usePulls } from '../usePulls'
@@ -15,6 +15,14 @@ type Dlg =
   | { kind: 'force'; ref: Ref; problem: Problem }
 type Status = { tone: 'good' | 'warn' | 'bad'; text: string; problem: Problem | null }
 
+const MODE_KEY = 'repodeck.branchview'
+function loadMode(): 'list' | 'tree' {
+  try { return localStorage.getItem(MODE_KEY) === 'tree' ? 'tree' : 'list' } catch { return 'list' } // storage can be blocked
+}
+function saveMode(m: 'list' | 'tree'): void {
+  try { localStorage.setItem(MODE_KEY, m) } catch { /* nothing to do */ }
+}
+
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** The left column of the workspace: find, switch, create, rename, delete, merge and rebase branches, and use stashes. */
@@ -26,6 +34,8 @@ export function BranchPanel({ view, path, ask, onChanged, onJump, cmd = null, pu
   const [status, setStatus] = useState<Status | null>(null)
   const [open, setOpen] = useState(loadOpen)
   const [far, setFar] = useState('')
+  const [mode, setMode] = useState<'list' | 'tree'>(loadMode)
+  const [shut, setShut] = useState<string[]>([]) // folders of the tree that are folded
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const fold = (id: SectionId) => setOpen((o) => { const next = toggleOpen(o, id); saveOpen(next); return next })
@@ -100,19 +110,46 @@ export function BranchPanel({ view, path, ask, onChanged, onJump, cmd = null, pu
     }
   }
 
-  const row = (r: Ref, testid: string) => (
+  const row = (r: Ref, testid: string, label: string = r.name) => (
     <li key={r.full} className={selected === r.full ? 'on' : r.current ? 'cur' : ''} data-testid={testid} data-current={r.current}>
       <button type="button" className="ws-file" data-testid="ws-ref-pick" aria-pressed={selected === r.full} disabled={busy} title={t('sec.switch.hint')} onClick={() => choose(r)}
         onDoubleClick={() => { if (canSwitch(r, view.operation)) void quick('checkout', r.full) }}>
-        <span className="mono grow">{r.name}</span>
+        <span className="mono grow" title={r.name}>{label}</span>
         {r.current && <span className="pill ok small" data-testid="ws-head-mark">{t('ws.head')}</span>}
         {r.track && <span className="muted small">{r.track}</span>}
       </button>
     </li>
   )
 
+  const toggleFolder = (id: string) => setShut((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
+  const tree = (refs: Ref[], scope: string, wrap: string, testid: string): ReactNode => {
+    const walk = (nodes: TreeNode[], depth: number): ReactNode => nodes.map((n) => {
+      if (n.kind === 'ref') return <div key={n.ref.full} className="tree-leaf" style={{ paddingInlineStart: depth * 14 }}><ul className="ws-list">{row(n.ref, testid, n.label)}</ul></div>
+      const id = `${scope}:${n.key}`
+      const closed = filter.trim() === '' && shut.includes(id)
+      return (
+        <div key={id} className="tree-folder" data-testid="ws-folder" data-open={!closed}>
+          <button type="button" className="ws-file tree-name" style={{ paddingInlineStart: depth * 14 + 4 }} data-testid="ws-folder-toggle" aria-expanded={!closed} onClick={() => toggleFolder(id)}>
+            <svg className="ws-chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 7 5 3 8.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <span className="grow">{n.name}</span><span className="muted small">{n.count}</span>
+          </button>
+          {!closed && walk(n.children, depth + 1)}
+        </div>
+      )
+    })
+    return <div className="ws-tree" data-testid={`${wrap}-tree`}>{walk(branchTree(refs), 0)}</div>
+  }
+  const pickMode = (m: 'list' | 'tree') => { setMode(m); saveMode(m) }
+
   return (
     <aside className="card ws-side" aria-label={t('ws.branches')}>
+      <div className="ws-viewbar">
+        <div className="seg" role="group" aria-label={t('ws.mode')}>
+          <button type="button" className={mode === 'list' ? 'on' : ''} data-testid="ws-mode-list" aria-pressed={mode === 'list'} onClick={() => pickMode('list')}>{t('ws.mode.list')}</button>
+          <button type="button" className={mode === 'tree' ? 'on' : ''} data-testid="ws-mode-tree" aria-pressed={mode === 'tree'} onClick={() => pickMode('tree')}>{t('ws.mode.tree')}</button>
+        </div>
+        <span className="muted small" data-testid="ws-viewing">{t('ws.viewing', { n: view.commits.length })}</span>
+      </div>
       <input className="ws-input" data-testid="ws-filter" type="search" value={filter} placeholder={t('branch.filter')} aria-label={t('branch.filter')} autoComplete="off"
         onChange={(e: { target: { value: string } }) => setFilter(e.target.value)} />
       <button type="button" className="btn-primary" data-testid="branch-new" disabled={busy} onClick={() => setDlg({ kind: 'create', from: null })}>{t('branch.new')}</button>
@@ -123,11 +160,11 @@ export function BranchPanel({ view, path, ask, onChanged, onJump, cmd = null, pu
         </div>
       )}
       <Section id="local" title={t('ws.branches.local', { n: local.length })} open={isShown(open, 'local', filter)} onFold={fold}>
-        <ul className="ws-list" data-testid="ws-local">{local.map((r) => row(r, 'ws-ref'))}</ul>
+        {mode === 'tree' ? tree(local, 'local', 'ws-local', 'ws-ref') : <ul className="ws-list" data-testid="ws-local">{local.map((r) => row(r, 'ws-ref'))}</ul>}
       </Section>
       {remote.length > 0 && (
         <Section id="remote" title={t('ws.branches.remote', { n: remote.length })} open={isShown(open, 'remote', filter)} onFold={fold}>
-          <ul className="ws-list" data-testid="ws-remote">{remote.map((r) => row(r, 'ws-remote-ref'))}</ul>
+          {mode === 'tree' ? tree(remote, 'remote', 'ws-remote', 'ws-remote-ref') : <ul className="ws-list" data-testid="ws-remote">{remote.map((r) => row(r, 'ws-remote-ref'))}</ul>}
         </Section>
       )}
       <Section id="pulls" title={t('ws.branches.pulls', { n: pullRows.length })} open={isShown(open, 'pulls', filter)} onFold={fold}

@@ -625,3 +625,20 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); }
 @media (max-width: 1300px) { .checklist { width: 190px; } }
 .card.account .account-side { flex: none; max-width: 210px; }
 .card.account .account-side .row { flex-direction: column; align-items: flex-end; gap: 4px; }
+
+/* Workspace header and left panel (patch 0068, board: Workspace-v2) */
+.top-cap { font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.top-pick { height: auto; min-height: 44px; padding-block: 4px; }
+.top-label strong { font-size: 16px; }
+.top-tools { gap: 2px; }
+.btn.tb, .btn-primary.tb { min-width: 46px; padding: 5px 5px; font-size: 11px; }
+.ws-viewbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-2); overflow: hidden; }
+.seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; padding: 4px 12px; cursor: pointer; }
+.seg button.on { background: var(--hover); color: var(--text); }
+.tree-name { width: 100%; }
+.tree-folder[data-open="false"] .ws-chev { transform: none; }
+.tree-folder[data-open="true"] > .tree-name .ws-chev { transform: rotate(90deg); }
+.tree-leaf .ws-list { margin: 0; }
+:root[dir="rtl"] .tree-folder[data-open="true"] > .tree-name .ws-chev { transform: rotate(90deg); }
+.nav.on { background: var(--hover); box-shadow: inset 0 0 0 1px var(--primary); }

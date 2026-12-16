@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { actionsFor, filterRefs, nameProblem, parseBranchAnswer, stashBlocker } from '../../src/branches'
+import { actionsFor, filterRefs, nameProblem, parseBranchAnswer, stashBlocker, branchTree } from '../../src/branches'
 import { parseWorkspace, type Ref, type WorkView } from '../../src/workspace'
 
 const view = (over: Record<string, unknown> = {}): WorkView => {
@@ -71,4 +71,20 @@ test('parseBranchAnswer reads a message, a conflict notice and a problem', () =>
   assert.equal(p.kind, 'problem')
   assert.deepEqual(parseBranchAnswer(null), { kind: 'ok', message: '', conflicts: false })
   assert.deepEqual(parseBranchAnswer({ message: 5 }), { kind: 'ok', message: '', conflicts: false })
+})
+
+const R = (name: string): Ref => ({ full: `refs/heads/${name}`, name, kind: 'local', current: false, track: '', hash: 'a'.repeat(40) })
+
+test('the branch tree puts names with slashes into folders, folders first', () => {
+  const t = branchTree([R('main'), R('docs/b'), R('docs/a'), R('fix/ui/x'), R('dev')])
+  assert.deepEqual(t.map((n) => (n.kind === 'folder' ? `${n.name}/${n.count}` : n.label)), ['docs/2', 'fix/1', 'dev', 'main'])
+  const docs = t[0]!
+  assert.equal(docs.kind, 'folder')
+  if (docs.kind === 'folder') assert.deepEqual(docs.children.map((n) => (n.kind === 'ref' ? n.label : '?')), ['a', 'b'])
+  const fix = t[1]!
+  if (fix.kind === 'folder') {
+    const ui = fix.children[0]!
+    assert.equal(ui.kind === 'folder' ? ui.key : '', 'fix/ui')
+  }
+  assert.deepEqual(branchTree([]), [])
 })
