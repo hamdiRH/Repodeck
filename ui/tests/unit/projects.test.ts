@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseState } from '../../src/api/state'
-import { NO_FILTERS, PAGE_SIZE, accountLabelOf, pageButtons, pageOf, tileColor, tileLetter, parseGitStatuses, parseTagInput, statusOf, tagCounts, visibleProjects, type GitInfo } from '../../src/projects'
+import { RECENT_DAYS, recentCount, tagColor, NO_FILTERS, PAGE_SIZE, accountLabelOf, pageButtons, pageOf, tileColor, tileLetter, parseGitStatuses, parseTagInput, statusOf, tagCounts, visibleProjects, type GitInfo } from '../../src/projects'
 
 const g = (o: Partial<GitInfo> = {}): GitInfo => ({ branch: 'main', changed: 0, ahead: 0, behind: 0, upstream: true, error: false, ...o })
 const state = parseState({
@@ -128,4 +128,23 @@ test('a project square takes its account colour, else a steady colour from its n
   assert.equal(tileLetter('_3d-viewer'), '3')
   assert.equal(tileLetter('émile'), 'É')
   assert.equal(tileLetter('---'), '?')
+})
+
+test('Recent keeps projects opened in the last 30 days, last opened first', () => {
+  const now = 10_000_000
+  const s = parseState({
+    repos: [{ path: 'a', name: 'a' }, { path: 'b', name: 'b' }, { path: 'c', name: 'c' }, { path: 'd', name: 'd' }],
+    opened: { a: now - 100, b: now - 5000, c: now - (RECENT_DAYS + 1) * 86400, gone: now, d: 'x' },
+  })
+  assert.equal(recentCount(s, now), 2)
+  const list = visibleProjects(s, {}, { ...NO_FILTERS, recent: true }, now)
+  assert.deepEqual(list.map((p) => p.name), ['a', 'b'])
+  assert.deepEqual(visibleProjects(s, {}, NO_FILTERS, now).map((p) => p.name), ['a', 'b', 'c', 'd'])
+})
+
+test('opened times that are not numbers are dropped, and a tag always gets the same colour', () => {
+  assert.deepEqual(parseState({ opened: { a: 5, b: 'x', c: -1 } }).opened, { a: 5 })
+  assert.deepEqual(parseState({ opened: [1] }).opened, {})
+  assert.equal(tagColor('Work'), tagColor('work'))
+  assert.match(tagColor('x'), /^#[0-9A-F]{6}$/)
 })

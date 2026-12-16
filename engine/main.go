@@ -115,7 +115,7 @@ func state(c Config) map[string]any {
 	}
 	return map[string]any{"profiles": c.Profiles, "folders": c.Folders, "repos": repos, "default": def, "warning": warn, "theme": c.Theme,
 		"view": c.View, "terminal": c.Terminal, "cmderPath": c.CmderPath, "removed": len(c.Removed),
-		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "tags": tags, "collections": cols, "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "scanDepth": scanDepthOr(0, c.ScanDepth), "lang": c.Lang, "welcome": c.Welcome, "trayKeep": keepTray(c), "tray": trayActive.Load(), "version": version, "buildId": buildID(), "channel": channel}
+		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "opened": openedOf(c), "tags": tags, "collections": cols, "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "scanDepth": scanDepthOr(0, c.ScanDepth), "lang": c.Lang, "welcome": c.Welcome, "trayKeep": keepTray(c), "tray": trayActive.Load(), "version": version, "buildId": buildID(), "channel": channel}
 }
 
 func find(c Config, id string) (Profile, error) {
@@ -227,6 +227,11 @@ func action(name string, q request) (map[string]any, error) {
 		}
 		c.Terminal, c.CmderPath = q.Terminal, path
 		msg = "Terminal choice saved"
+	case "project-opened":
+		if err := known(); err != nil {
+			return nil, err
+		}
+		markOpened(&c, q.Path)
 	case "favorite":
 		if err := known(); err != nil {
 			return nil, err

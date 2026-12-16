@@ -31,8 +31,16 @@ export function statusOf(p: Project, git: GitInfo | undefined): StatusKind {
 export type StatusFilter = 'all' | 'changed' | 'pull' | 'push' | 'problem'
 export const STATUS_FILTERS: StatusFilter[] = ['all', 'changed', 'pull', 'push', 'problem']
 
-export type Filters = { query: string; status: StatusFilter; favorites: boolean; tag: string; collection: string }
-export const NO_FILTERS: Filters = { query: '', status: 'all', favorites: false, tag: '', collection: '' }
+export type Filters = { query: string; status: StatusFilter; favorites: boolean; recent: boolean; tag: string; collection: string }
+export const NO_FILTERS: Filters = { query: '', status: 'all', favorites: false, recent: false, tag: '', collection: '' }
+
+/** The Recent chip shows projects opened in the last 30 days. */
+export const RECENT_DAYS = 30
+
+/** Projects opened within the Recent window. `now` is in seconds since 1970. */
+export function recentCount(s: AppState, now: number = Date.now() / 1000): number {
+  return s.projects.filter((p) => (s.opened[p.path] ?? 0) >= now - RECENT_DAYS * 86400).length
+}
 
 const hasStatus = (f: StatusFilter, k: StatusKind, g: GitInfo | undefined): boolean => {
   switch (f) {
@@ -45,7 +53,7 @@ const hasStatus = (f: StatusFilter, k: StatusKind, g: GitInfo | undefined): bool
 }
 
 /** Applies the search and filters, then lists favourites first and the rest by name. */
-export function visibleProjects(s: AppState, git: Record<string, GitInfo>, f: Filters): Project[] {
+export function visibleProjects(s: AppState, git: Record<string, GitInfo>, f: Filters, now: number = Date.now() / 1000): Project[] {
   const q = f.query.trim().toLowerCase()
   const inCollection = f.collection ? new Set(s.collections.find((c) => c.id === f.collection)?.paths ?? []) : null
   const fav = new Set(s.favorites)
@@ -53,10 +61,13 @@ export function visibleProjects(s: AppState, git: Record<string, GitInfo>, f: Fi
     const tags = s.tags[p.path] ?? []
     if (q && ![p.name, p.github, p.path, ...tags].some((x) => x.toLowerCase().includes(q))) return false
     if (f.favorites && !fav.has(p.path)) return false
+    if (f.recent && (s.opened[p.path] ?? 0) < now - RECENT_DAYS * 86400) return false
     if (f.tag && !tags.some((t) => t.toLowerCase() === f.tag.toLowerCase())) return false
     if (inCollection && !inCollection.has(p.path)) return false
     return hasStatus(f.status, statusOf(p, git[p.path]), git[p.path])
   })
+  // Recent lists the last opened first; everything else keeps favourites first, then names.
+  if (f.recent) return list.sort((a, b) => (s.opened[b.path] ?? 0) - (s.opened[a.path] ?? 0) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.path.localeCompare(b.path))
   return list.sort((a, b) => Number(fav.has(b.path)) - Number(fav.has(a.path)) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.path.localeCompare(b.path))
 }
 
@@ -112,6 +123,13 @@ export function pageButtons(page: number, pages: number): number[] {
     else if (out[out.length - 1] !== 0) out.push(0)
   }
   return out
+}
+
+/** A fixed colour for a tag, picked from its name so it stays the same. */
+export function tagColor(tag: string): string {
+  let h = 0
+  for (const ch of tag.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return TILES[h % TILES.length]!
 }
 
 const TILES = ['#6D4AFF', '#2D6BE0', '#0E8F8F', '#B23A6E', '#9A5B00', '#2F8F5B']

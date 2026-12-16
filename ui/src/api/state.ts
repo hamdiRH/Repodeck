@@ -13,6 +13,8 @@ export type AppState = {
   projects: Project[]
   folders: string[]
   favorites: string[]
+  /** When each project was last opened in the Workspace, in seconds since 1970. */
+  opened: Record<string, number>
   /** The user's own tags, by project path. */
   tags: Record<string, string[]>
   collections: Collection[]
@@ -45,6 +47,9 @@ const objs = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.fi
 const tagMap = (v: unknown): Record<string, string[]> =>
   v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, t]) => [k, strs(t)])) : {}
 
+const timeMap = (v: unknown): Record<string, number> =>
+  v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] > 0)) : {}
+
 /** Turns the engine's answer into a state the screens can trust: every list is a list, every text is a string. */
 export function parseState(raw: unknown): AppState {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
@@ -54,6 +59,7 @@ export function parseState(raw: unknown): AppState {
     projects: objs(r.repos).map((p) => ({ path: str(p.path), name: str(p.name), github: str(p.github), ssh: p.ssh === true, account: str(p.account), warnings: strs(p.warnings), missing: p.missing === true })),
     folders: strs(r.folders),
     favorites: strs(r.favorites),
+    opened: timeMap(r.opened),
     tags: tagMap(r.tags),
     collections: objs(r.collections).map((c) => ({ id: str(c.id), name: str(c.name), paths: strs(c.paths) })),
     defaultAccount: str(r.default), // the engine sends the id of the default account, or ''

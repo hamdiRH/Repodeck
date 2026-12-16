@@ -43,6 +43,8 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
   useLive(project ? project.path : '', ask, stamp, refresh, loading, !!project && !error)
   const [showAnyway, setShowAnyway] = useState(false)
   const [notice, setNotice] = useState<NoticeData | null>(null)
+  // Remember that this project was opened, for the Recent chip on the Projects screen.
+  useEffect(() => { if (project && connected) void ask('project-opened', { path: project.path }).catch(() => undefined) }, [project?.path, connected]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setNotice(null); setShowAnyway(false); setDrawer(null) }, [project?.path])
   useEffect(() => { if (loaded?.kind === 'view' && loaded.view.operation === '') setShowAnyway(false) }, [loaded])
   const current = loaded?.kind === 'view' ? loaded.view : null

@@ -541,8 +541,19 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); }
 .theme-toggle.pilled:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 
 /* Patch 0064 (board: Projects). Compact rows with a coloured square, tags, branch and status; a panel on the right. */
-.projects-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
-@media (max-width: 1100px) { .projects-grid { grid-template-columns: minmax(0, 1fr); } }
+.projects-grid { display: grid; grid-template-columns: 200px minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+@media (max-width: 1300px) { .projects-grid { grid-template-columns: 180px minmax(0, 1fr); } .projects-grid .ppanel { grid-column: 1 / -1; } }
+@media (max-width: 800px) { .projects-grid { grid-template-columns: minmax(0, 1fr); } }
+.pside { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.side-title { margin: 8px 0 2px; font: 600 12px var(--font-ui); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.side-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.side-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.side-item:hover { background: var(--surface-2); }
+.side-item.on { border-color: var(--lane-1); background: var(--surface-2); }
+.side-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-n { font-size: 12px; opacity: .7; }
+.side-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.side-hint { margin-top: 8px; }
 .plist { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .account-list.compact { gap: 6px; }
 .card.project.on { border-color: var(--primary); background: var(--surface-2); }
