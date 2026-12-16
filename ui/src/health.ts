@@ -17,7 +17,8 @@ export function parseConnections(raw: unknown): Connections {
 export type Login = 'ok' | 'expired' | 'missing' | 'offline' | 'failed' | 'gh' | 'none'
 export type Ssh = 'ok' | 'failed' | 'none' | 'untested'
 export type Level = 'ok' | 'warn' | 'bad' | 'unknown'
-export type Health = { login: Login; ssh: Ssh; level: Level; detail: string }
+/** `gcm` and `gh` tell which saved logins this account has (Windows Credential Manager, GitHub CLI). */
+export type Health = { login: Login; ssh: Ssh; level: Level; detail: string; gcm: boolean; gh: boolean }
 
 /** Reads the engine's error text for `verify`. The texts are pinned by a Go test (engine/health_test.go). */
 export function classifyVerifyError(message: string): Login {
@@ -68,7 +69,7 @@ export async function checkAccount(ask: Ask, conn: Connections, a: Account, opts
       detail = detail || msg(e)
     }
   }
-  return { login, ssh, level: levelOf(login, ssh), detail }
+  return { login, ssh, level: levelOf(login, ssh), detail, gcm: conn.gcm.includes(user), gh: conn.gh.includes(user) }
 }
 
 export const LOGIN_TEXT: Record<Login, TextKey> = {

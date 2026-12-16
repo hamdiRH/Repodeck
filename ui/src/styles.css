@@ -549,7 +549,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); }
 .side-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .side-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .side-item:hover { background: var(--surface-2); }
-.side-item.on { border-color: var(--lane-1); background: var(--surface-2); }
+.side-item.on { border-color: var(--primary); background: var(--surface-2); }
 .side-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-n { font-size: 12px; opacity: .7; }
 .side-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
@@ -584,3 +584,44 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); }
 .pactions .btn, .pactions .btn-primary { justify-content: center; padding: 0 6px; text-align: center; }
 .pactions .btn-primary { grid-column: 1 / -1; display: inline-flex; align-items: center; text-decoration: none; }
 .pactions .btn[data-testid="project-edit"] { grid-column: 1 / -1; }
+
+/* Accounts (patch 0066, board: Accounts) */
+.stat-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1100px) { .stat-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stat-cards .stat { display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; }
+.stat-cards .stat strong { font: 600 28px var(--font-title); }
+.stat-cards .stat.attn { border-color: var(--warning); }
+.accounts-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+@media (max-width: 1100px) { .accounts-grid { grid-template-columns: minmax(0, 1fr); } }
+.card.account[data-selected="true"] { border-color: var(--primary); }
+.card.account { padding: 0; align-items: stretch; }
+.account-select { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; padding: 12px 16px; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; border-radius: var(--radius-3); }
+.account-select .account-main { flex: 1; }
+.account-select .account-title { display: flex; align-items: center; gap: 8px; }
+.checklist { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.check { display: flex; align-items: center; gap: 6px; }
+.check i { font-style: normal; width: 14px; text-align: center; }
+.check.ok i { color: var(--success); }
+.check.bad i { color: var(--warning); }
+.check.off, .check.wait { color: var(--muted); }
+.account-n { flex: none; min-width: 80px; text-align: center; }
+.card.account .account-side { justify-content: center; padding-inline-end: 16px; }
+.add-another { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 16px; border: 1px dashed var(--border); border-radius: var(--radius-3); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.add-another strong { color: var(--primary); }
+.add-another:hover { background: var(--surface-2); }
+.apanel { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 0; min-width: 0; }
+.apanel-head { display: flex; align-items: center; gap: 12px; }
+.atiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.atiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.atile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border: 1px solid var(--border); border-radius: var(--radius-2); text-align: center; font-size: 13px; }
+.atile.ok { border-color: var(--success); }
+.atile.bad { border-color: var(--warning); }
+.apanel .pfacts { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.apanel .pfacts > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.apanel .pfacts dt { color: var(--muted); }
+.apanel .pfacts dd { margin: 0; text-align: end; display: flex; align-items: center; gap: 6px; }
+.apanel .pactions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.checklist { flex: none; width: 230px; }
+@media (max-width: 1300px) { .checklist { width: 190px; } }
+.card.account .account-side { flex: none; max-width: 210px; }
+.card.account .account-side .row { flex-direction: column; align-items: flex-end; gap: 4px; }

@@ -27,7 +27,9 @@ async function open(page: Page, answers: Record<string, Answer | ((body: Record<
   await expect(page.getByTestId('account-row')).toHaveCount(profiles.length)
   return sent
 }
-const row = (page: Page, id: string) => page.locator(`[data-account="${id}"]`)
+const row = (page: Page, id: string) => page.locator(`[data-testid="account-row"][data-account="${id}"]`)
+/** The buttons live in the panel on the right: choose the account first. */
+const pick = async (page: Page, id: string) => { await row(page, id).getByTestId('account-select').click(); await expect(page.getByTestId('account-panel')).toHaveAttribute('data-account', id) }
 
 test('on opening, each account\'s login is checked and shown (ok, expired, missing)', async ({ page }) => {
   const sent = await open(page, {
@@ -50,8 +52,10 @@ test('no saved login is a warning and offers "Sign in again"', async ({ page }) 
   await expect(row(page, 'a1').getByTestId('health-login')).toHaveText('No saved login. Sign in.')
   await expect(row(page, 'a1').getByTestId('health')).toHaveAttribute('data-level', 'warn')
   await expect(page.getByTestId('attention')).toHaveText('2 accounts need attention') // a1 and a3; a2 uses SSH
-  await expect(row(page, 'a2').getByTestId('sign-in-again')).toHaveCount(0)
-  await row(page, 'a1').getByTestId('sign-in-again').click()
+  await pick(page, 'a2')
+  await expect(page.getByTestId('sign-in-again')).toHaveCount(0)
+  await pick(page, 'a1')
+  await page.getByTestId('sign-in-again').click()
   await expect.poll(() => sent['login']?.length).toBe(1)
   expect(sent['login']![0]).toEqual({ id: 'a1' })
 })
@@ -60,7 +64,8 @@ test('Check on a row also tests its SSH key; a failure is shown with the reason'
   const sent = await open(page, { status: { gcm: ['bob', 'bob-work', 'bob-old'], gcmAvailable: true, gh: {} }, verify: { message: 'ok' }, 'test-ssh': { error: 'SSH check failed:\nPermission denied (publickey)' } })
   await expect(row(page, 'a2').getByTestId('health-login')).toHaveText('Signed in')
   expect(sent['test-ssh']).toBeUndefined()
-  await row(page, 'a2').getByTestId('account-check').click()
+  await pick(page, 'a2')
+  await page.getByTestId('account-check').click()
   await expect(row(page, 'a2').getByTestId('health-ssh')).toHaveText('SSH key does not work')
   await expect(row(page, 'a2').getByTestId('health')).toHaveAttribute('data-level', 'bad')
   await expect(row(page, 'a2').getByTestId('health')).toHaveAttribute('title', /Permission denied/)
@@ -98,8 +103,9 @@ test('Make default asks for the switch and Undo goes back', async ({ page }) => 
     await r.fulfill({ json: { message: 'Default account is now x (GitHub CLI switched too)', profiles: PROFILES, default: current } })
   })
   await expect(row(page, 'a1').getByTestId('default-badge')).toBeVisible()
-  await expect(row(page, 'a1').getByTestId('make-default-btn')).toHaveCount(0)
-  await row(page, 'a3').getByTestId('make-default-btn').click()
+  await expect(page.getByTestId('make-default-btn')).toHaveCount(0) // a1 is the default and is shown first
+  await pick(page, 'a3')
+  await page.getByTestId('make-default-btn').click()
   await expect(page.getByTestId('accounts-note')).toHaveText(/Default account is now Old\. GitHub CLI switched too\./)
   await expect(page.locator('[data-default="true"]')).toHaveAttribute('data-account', 'a3')
   await page.getByTestId('undo-default').click()
@@ -109,7 +115,8 @@ test('Make default asks for the switch and Undo goes back', async ({ page }) => 
 
 test('a refused switch is shown and nothing changes', async ({ page }) => {
   await open(page, { status: { gcm: [], gcmAvailable: true, gh: {} }, default: { error: 'account not found' } })
-  await row(page, 'a3').getByTestId('make-default-btn').click()
+  await pick(page, 'a3')
+  await page.getByTestId('make-default-btn').click()
   await expect(page.getByTestId('accounts-note')).toContainText('Did not work: account not found')
   await expect(page.locator('[data-default="true"]')).toHaveAttribute('data-account', 'a1')
   await expect(page.getByTestId('undo-default')).toHaveCount(0)
