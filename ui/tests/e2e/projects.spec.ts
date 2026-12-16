@@ -99,12 +99,12 @@ test.describe('list drawn from known answers', () => {
     await page.getByTestId('filter-favorites').click()
     await expect(page.getByTestId('project-name')).toHaveText(['ahead'])
     await page.getByTestId('filter-all').click()
-    await page.getByTestId('filter-tag').selectOption('wip')
+    await page.locator('[data-testid=tag-pick][data-tag=wip]').click()
     await expect(page.getByTestId('project-name')).toHaveText(['behind', 'dirty'])
-    await page.getByTestId('filter-collection').selectOption('c1')
+    await page.locator('[data-testid=collection-pick][data-id=c1]').click()
     await expect(page.getByTestId('project-name')).toHaveText(['behind'])
     await expect(page.getByTestId('collection-delete')).toBeVisible()
-    await page.getByTestId('filter-tag').selectOption('')
+    await page.locator('[data-testid=tag-pick][aria-pressed=true]').click()
     await expect(page.getByTestId('project-name')).toHaveText(['ahead', 'behind'])
   })
 
@@ -204,9 +204,9 @@ test.describe('with the real engine', () => {
     await expect(page.getByTestId('edit-dialog')).toHaveCount(0)
     await expect(row(page, names.clean).getByTestId('project-tag')).toHaveText(['Work', `client-${tag}`])
     expect(Object.values((await state()).tags).flat()).toContain(`client-${tag}`)
-    await page.getByTestId('filter-tag').selectOption('Work')
+    await page.locator('[data-testid=tag-pick][data-tag=Work]').click()
     await expect(page.getByTestId('project-name')).toHaveText([names.clean])
-    await page.getByTestId('filter-tag').selectOption('')
+    await page.locator('[data-testid=tag-pick][aria-pressed=true]').click()
     await page.getByTestId('projects-search').fill(`client-${tag}`)
     await expect(page.getByTestId('project-name')).toHaveText([names.clean])
   })
@@ -238,7 +238,7 @@ test.describe('with the real engine', () => {
     await expect(row(page, names.dirty).getByTestId('project-collection')).toHaveText(col)
     expect((await state()).collections.find((c) => c.name === col)!.paths).toHaveLength(2)
     // filter by it
-    await page.getByTestId('filter-collection').selectOption({ label: `${col} (2)` })
+    await page.getByTestId('collection-pick').filter({ hasText: col }).click()
     await expect(page.getByTestId('project-name')).toHaveText([names.clean, names.dirty].sort())
     // take one out again
     await pick(page, names.dirty)
@@ -255,7 +255,7 @@ test.describe('with the real engine', () => {
     await page.getByTestId('confirm-ok').click()
     await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
     await expect.poll(async () => (await state()).collections.some((c) => c.name === col)).toBe(false)
-    await expect(page.getByTestId('filter-collection')).toHaveValue('')
+    await expect(page.getByTestId('collection-pick').filter({ hasText: col })).toHaveCount(0)
     await expect(page.getByTestId('project-row')).toHaveCount(3) // the projects are all still there
   })
 

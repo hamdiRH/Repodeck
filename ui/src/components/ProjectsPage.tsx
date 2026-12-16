@@ -3,7 +3,7 @@ import type { NavItem } from '../nav'
 import type { AppState, Project } from '../api/state'
 import { EmptyState } from './EmptyState'
 import { t, tn } from '../i18n'
-import { NO_FILTERS, STATUS_FILTERS, pageButtons, pageOf, tagCounts, visibleProjects, type Filters, type StatusFilter } from '../projects'
+import { NO_FILTERS, STATUS_FILTERS, pageButtons, pageOf, recentCount, tagColor, tagCounts, visibleProjects, type Filters, type StatusFilter } from '../projects'
 import type { ScanResult } from '../scan'
 import { useGitStatus } from '../useGitStatus'
 import { CloneDialog } from './CloneDialog'
@@ -46,10 +46,11 @@ export function ProjectsPage({ item, connected, state, ask, refresh, hash = ''}:
   const paged = pageOf(shown, page)
   // The panel shows the chosen project; before any choice, or when it is filtered out, the first one of the list.
   const chosen = shown.find((p) => p.path === selected) ?? shown[0] ?? null
+  const recents = state ? recentCount(state) : 0
   const favCount = state ? state.projects.filter((p) => state.favorites.includes(p.path)).length : 0
   useEffect(() => { setPage(1) }, [filters])
   const count = state ? state.projects.length : 0
-  const filtered = filters.query.trim() !== '' || filters.status !== 'all' || filters.favorites || filters.tag !== '' || filters.collection !== ''
+  const filtered = filters.query.trim() !== '' || filters.status !== 'all' || filters.favorites || filters.recent || filters.tag !== '' || filters.collection !== ''
   const collection = state?.collections.find((c) => c.id === filters.collection)
   const set = (p: Partial<Filters>) => setFilters({ ...filters, ...p })
   const goPage = (n: number) => setPage(n)
@@ -118,21 +119,14 @@ export function ProjectsPage({ item, connected, state, ask, refresh, hash = ''}:
       {state && count > 0 && (
         <>
           <div className="row chips" role="group" aria-label={t('projects.chips')} data-testid="projects-chips">
-            <button type="button" className={!filters.favorites ? 'chipbtn on' : 'chipbtn'} data-testid="filter-all" aria-pressed={!filters.favorites} onClick={() => set({ favorites: false })}>{t('projects.chip.all', { n: count })}</button>
+            <button type="button" className={!filters.favorites && !filters.recent ? 'chipbtn on' : 'chipbtn'} data-testid="filter-all" aria-pressed={!filters.favorites && !filters.recent} onClick={() => set({ favorites: false, recent: false })}>{t('projects.chip.all', { n: count })}</button>
             <button type="button" className={filters.favorites ? 'chipbtn on' : 'chipbtn'} data-testid="filter-favorites" aria-pressed={filters.favorites} onClick={() => set({ favorites: !filters.favorites })}>{t('projects.chip.favorites', { n: favCount })}</button>
+            <button type="button" className={filters.recent ? 'chipbtn on' : 'chipbtn'} data-testid="filter-recent" aria-pressed={filters.recent} onClick={() => set({ recent: !filters.recent })}>{t('projects.chip.recent', { n: recents })}</button>
           </div>
           <div className="toolbar" data-testid="projects-toolbar">
             <input type="search" className="grow" data-testid="projects-search" aria-label={t('projects.search')} placeholder={t('projects.search.placeholder')} value={filters.query} autoComplete="off" onChange={(e: { target: { value: string } }) => set({ query: e.target.value })} />
             <select data-testid="filter-status" aria-label={t('projects.filter.status')} value={filters.status} onChange={(e: { target: { value: string } }) => set({ status: e.target.value as StatusFilter })}>
               {STATUS_FILTERS.map((f) => <option key={f} value={f}>{t(`projects.filter.${f}`)}</option>)}
-            </select>
-            <select data-testid="filter-tag" aria-label={t('projects.filter.tag')} value={filters.tag} onChange={(e: { target: { value: string } }) => set({ tag: e.target.value })}>
-              <option value="">{t('projects.filter.anyTag')}</option>
-              {tags.map((x) => <option key={x.tag} value={x.tag}>{`${x.tag} (${x.count})`}</option>)}
-            </select>
-            <select data-testid="filter-collection" aria-label={t('projects.filter.collection')} value={filters.collection} onChange={(e: { target: { value: string } }) => set({ collection: e.target.value })}>
-              <option value="">{t('projects.filter.anyCollection')}</option>
-              {state.collections.map((c) => <option key={c.id} value={c.id}>{`${c.name} (${c.paths.length})`}</option>)}
             </select>
             <button type="button" className="btn" data-testid="projects-refresh" disabled={status.loading} onClick={() => void status.refresh()}>{status.loading ? t('projects.refreshing') : t('projects.refresh')}</button>
           </div>
@@ -145,6 +139,31 @@ export function ProjectsPage({ item, connected, state, ask, refresh, hash = ''}:
           {status.error && <p className="bad" role="alert" data-testid="status-error">{t('projects.error', { reason: status.error })}</p>}
           {shown.length === 0 && <div className="card" data-testid="projects-nomatch"><p className="muted">{t('projects.noMatch')}</p></div>}
           <div className="projects-grid">
+            <aside className="pside" aria-label={t('projects.side')} data-testid="projects-side">
+              <h3 className="side-title">{t('projects.side.collections')}</h3>
+              {state.collections.length === 0 && <p className="muted small" data-testid="collections-none">{t('projects.side.noCollections')}</p>}
+              <ul className="side-list">
+                {state.collections.map((c) => (
+                  <li key={c.id}>
+                    <button type="button" className={filters.collection === c.id ? 'side-item on' : 'side-item'} data-testid="collection-pick" data-id={c.id} aria-pressed={filters.collection === c.id} onClick={() => set({ collection: filters.collection === c.id ? '' : c.id })}>
+                      <span className="side-name">{c.name}</span><span className="side-n">{c.paths.length}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <h3 className="side-title">{t('projects.side.tags')}</h3>
+              {tags.length === 0 && <p className="muted small" data-testid="tags-none">{t('projects.side.noTags')}</p>}
+              <ul className="side-list">
+                {tags.map((x) => (
+                  <li key={x.tag}>
+                    <button type="button" className={filters.tag.toLowerCase() === x.tag.toLowerCase() ? 'side-item on' : 'side-item'} data-testid="tag-pick" data-tag={x.tag} aria-pressed={filters.tag.toLowerCase() === x.tag.toLowerCase()} onClick={() => set({ tag: filters.tag.toLowerCase() === x.tag.toLowerCase() ? '' : x.tag })}>
+                      <span className="side-dot" style={{ background: tagColor(x.tag) }} aria-hidden="true" /><span className="side-name">{x.tag}</span><span className="side-n">{x.count}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="muted small side-hint">{t('projects.side.hint')}</p>
+            </aside>
             <div className="plist">
               <ul className="account-list compact" aria-label={t('projects.list')} data-testid="projects-list">
                 {paged.items.map((p) => <ProjectRow key={p.path} p={p} state={state} git={status.git[p.path]} loading={status.loading} selected={chosen?.path === p.path} onSelect={() => setSelected(p.path)} onFavorite={() => void toggleFavorite(p)} />)}

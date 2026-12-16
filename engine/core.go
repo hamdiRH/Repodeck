@@ -44,6 +44,8 @@ type Config struct {
 	Lang      string    `json:"lang"`
 	CloneDir  string    `json:"cloneDir"`
 	Favorites []string  `json:"favorites,omitempty"`
+	// Opened is when each project was last opened in the workspace (seconds since 1970), for the Recent filter.
+	Opened map[string]int64 `json:"opened,omitempty"`
 	// Tags (by project path) and Collections are the user's own grouping of projects.
 	Tags        map[string][]string `json:"tags,omitempty"`
 	Collections []Collection        `json:"collections,omitempty"`

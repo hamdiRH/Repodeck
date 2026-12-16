@@ -214,3 +214,65 @@ func TestLocateRefusesWhatIsNotTheProjectFolder(t *testing.T) {
 		t.Fatal("an unknown project is refused")
 	}
 }
+
+func TestAnOpenedProjectIsRemembered(t *testing.T) {
+	a, b := twoProjects(t)
+	clock := int64(1_000_000)
+	was := opening
+	opening = func() int64 { return clock }
+	defer func() { opening = was }()
+	res, err := action("project-opened", request{Path: a})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res["opened"].(map[string]int64); !reflect.DeepEqual(got, map[string]int64{a: 1_000_000}) {
+		t.Fatalf("opened %v", got)
+	}
+	// Again within a minute: nothing changes. After a minute: the new time is kept.
+	clock += 30
+	res, _ = action("project-opened", request{Path: a})
+	if got := res["opened"].(map[string]int64)[a]; got != 1_000_000 {
+		t.Fatalf("a second open within a minute changed the time to %d", got)
+	}
+	clock += 90
+	_, _ = action("project-opened", request{Path: b})
+	res, _ = action("project-opened", request{Path: a})
+	if got := res["opened"].(map[string]int64); got[a] != 1_000_120 || got[b] != 1_000_120 {
+		t.Fatalf("opened %v", got)
+	}
+}
+
+func TestOpeningAnUnknownFolderIsRefused(t *testing.T) {
+	twoProjects(t)
+	if _, err := action("project-opened", request{Path: filepath.Join(t.TempDir(), "elsewhere")}); err == nil {
+		t.Fatal("an unknown project was accepted")
+	}
+}
+
+func TestLastOpenedFollowsAMovedProjectAndIsForgottenWithARemovedOne(t *testing.T) {
+	a, b := twoProjects(t)
+	for _, p := range []string{a, b} {
+		if _, err := action("project-opened", request{Path: p}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	moved := filepath.Join(filepath.Dir(a), "moved-a")
+	if err := os.Rename(a, moved); err != nil {
+		t.Fatal(err)
+	}
+	res, err := action("relocate-project", request{Path: a, To: moved})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := res["opened"].(map[string]int64)
+	if _, old := got[a]; old || got[moved] == 0 || got[b] == 0 {
+		t.Fatalf("opened after the move %v", got)
+	}
+	res, err = action("remove-project", request{Path: b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, still := res["opened"].(map[string]int64)[b]; still {
+		t.Fatalf("a removed project is still in the list of opened ones: %v", res["opened"])
+	}
+}
