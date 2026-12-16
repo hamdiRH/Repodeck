@@ -69,7 +69,8 @@ test('2. a second account is not the default unless asked; the no-reply button f
 
 test('2b. making the second account the default switches it for real, and Undo goes back', async ({ page }) => {
   const bob = page.getByTestId('account-row').filter({ hasText: 'Work' })
-  await bob.getByTestId('make-default-btn').click()
+  await bob.getByTestId('account-select').click()
+  await page.getByTestId('make-default-btn').click()
   await expect(page.getByTestId('accounts-note')).toContainText('Default account is now Work.')
   await expect(page.getByTestId('account-row').first()).toContainText('Work') // the default is listed first
   await expect(page.getByTestId('default-badge')).toHaveCount(1)
@@ -124,18 +125,21 @@ test('4. the engine refusing the save is shown, and nothing half-saved appears',
 
 test('5. removing asks first; "Keep it" changes nothing; removing the default leaves no default', async ({ page }) => {
   const alice = page.getByTestId('account-row').filter({ hasText: 'alice-e2e' })
-  await alice.getByTestId('account-remove').click()
+  await alice.getByTestId('account-select').click()
+  await page.getByTestId('account-remove').click()
   await expect(page.getByTestId('remove-dialog')).toContainText('Remove alice-e2e?')
   await expect(page.getByTestId('remove-dialog')).toContainText('Your sign-in stays in Windows')
   await page.getByTestId('remove-cancel').click()
   await expect(page.getByTestId('remove-dialog')).toHaveCount(0)
   expect((await state()).profiles).toHaveLength(2)
-  await alice.getByTestId('account-remove').click()
+  await alice.getByTestId('account-select').click()
+  await page.getByTestId('account-remove').click()
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('remove-dialog')).toHaveCount(0)
   expect((await state()).profiles).toHaveLength(2)
 
-  await alice.getByTestId('account-remove').click()
+  await alice.getByTestId('account-select').click()
+  await page.getByTestId('account-remove').click()
   await page.getByTestId('remove-confirm').click()
   await expect(page.getByTestId('remove-dialog')).toHaveCount(0)
   await expect(page.getByTestId('account-row')).toHaveCount(1)
