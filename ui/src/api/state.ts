@@ -34,6 +34,11 @@ export type AppState = {
   /** The tray icon is showing. */
   tray: boolean
   terminal: string
+  /** Which editor the Open in editor button starts: code, cursor or custom. */
+  editor: string
+  editorPath: string
+  /** The window checks for updates by itself once a day. */
+  updateAuto: boolean
   cmderPath: string
   version: string
   buildId: string
@@ -75,6 +80,9 @@ export function parseState(raw: unknown): AppState {
     trayKeep: r.trayKeep !== false,
     tray: r.tray === true,
     terminal: str(r.terminal),
+    editor: ['cursor', 'custom'].includes(str(r.editor)) ? str(r.editor) : 'code',
+    editorPath: str(r.editorPath),
+    updateAuto: r.updateAuto !== false,
     cmderPath: str(r.cmderPath),
     version: str(r.version),
     buildId: str(r.buildId),

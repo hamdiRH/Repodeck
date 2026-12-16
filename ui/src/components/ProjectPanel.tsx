@@ -1,3 +1,4 @@
+import { editorLabel } from '../settings'
 import type { AppState, Project } from '../api/state'
 import { betterAccount, accountName } from '../clone'
 import { t, tn } from '../i18n'
@@ -78,7 +79,7 @@ export function ProjectPanel({ p, state, git, ask, onEdit, onAccount, onLocate, 
       </div>
       <span className="lbl">{t('projp.actions')}</span>
       <div className="pactions">
-        {!p.missing && <button type="button" className="btn" data-testid="panel-code" onClick={() => void open('code')}>{t('projp.code')}</button>}
+        {!p.missing && <button type="button" className="btn" data-testid="panel-code" onClick={() => void open('code')}>{t(editorLabel(state.editor))}</button>}
         {!p.missing && <button type="button" className="btn" data-testid="panel-explorer" onClick={() => void open('explorer')}>{t('projp.explorer')}</button>}
         {!p.missing && p.github !== '' && <button type="button" className="btn" data-testid="panel-github" onClick={() => void open('github')}>{t('projp.github')}</button>}
         <button type="button" className="btn" data-testid="project-edit" aria-label={t('projects.edit.aria', { name: p.name })} onClick={onEdit}>{t('projects.edit')}</button>

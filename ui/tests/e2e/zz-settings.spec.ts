@@ -10,10 +10,11 @@ const TOKEN = 'e2e-token-0123456789'
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS' }
 const proj = (path: string) => ({ path, name: path.split('\\').pop(), github: 'bob/x', ssh: false, account: '', warnings: [], missing: false })
 
-type Mock = { state: Record<string, any>; sent: { action: string; body: any }[]; fail: Record<string, string> }
+type Mock = { checks: number; state: Record<string, any>; sent: { action: string; body: any }[]; fail: Record<string, string> }
 
 async function open(page: Page, o: { desktop?: boolean; state?: Record<string, unknown>; update?: unknown } = {}): Promise<Mock> {
   const m: Mock = {
+    checks: 0,
     sent: [],
     fail: {},
     state: {
@@ -33,6 +34,7 @@ async function open(page: Page, o: { desktop?: boolean; state?: Record<string, u
     const action = req.url().split('/api/')[1]!
     const body = req.postDataJSON() ?? {}
     if (action === 'state') return route.fulfill({ headers: CORS, json: m.state })
+    if (action === 'update-check') m.checks++
     if (action === 'update-check') return route.fulfill({ headers: CORS, json: o.update ?? { enabled: true, current: '0.5.0' } })
     if (['git-status', 'status', 'verify', 'dashboard-info', 'all-sync'].includes(action)) return route.fulfill({ headers: CORS, json: {} })
     m.sent.push({ action, body })
@@ -40,6 +42,8 @@ async function open(page: Page, o: { desktop?: boolean; state?: Record<string, u
     if (action === 'autostart') m.state.autostart = body.all === true
     if (action === 'terminal-choice') { m.state.terminal = body.terminal; m.state.cmderPath = body.cmderPath ?? '' }
     if (action === 'lang') m.state.lang = body.lang
+    if (action === 'editor-choice') { m.state.editor = body.editor; m.state.editorPath = body.editorPath ?? '' }
+    if (action === 'update-auto') m.state.updateAuto = body.all === true
     if (action === 'scan') m.state.folders = body.folders
     if (action === 'browse') return route.fulfill({ headers: CORS, json: { path: 'E:\\New', parent: 'E:\\', entries: [], roots: false, truncated: false } })
     return route.fulfill({ headers: CORS, json: m.state })
@@ -201,4 +205,54 @@ test.describe('real engine', () => {
     const after = (await call('state')).repos as { path: string }[]
     expect(after.some((x) => x.path.startsWith(root))).toBe(true) // the project is still listed
   })
+})
+
+// Patch 0067 (board: Settings). Default editor and the automatic update check.
+test('default editor: VS Code at first; Cursor is saved at once; Another program asks for its path and Save sends it', async ({ page }) => {
+  const m = await open(page)
+  await expect(page.getByTestId('set-editor')).toHaveValue('code')
+  await expect(page.getByTestId('set-editor-row')).toHaveCount(0)
+  await page.getByTestId('set-editor').selectOption('cursor')
+  await expect.poll(() => m.sent.find((s) => s.action === 'editor-choice')?.body).toEqual({ editor: 'cursor', editorPath: '' })
+  await page.getByTestId('set-editor').selectOption('custom')
+  await expect(page.getByTestId('set-editor-row')).toBeVisible()
+  await expect(page.getByTestId('set-editor-save')).toBeDisabled() // no path yet, nothing was sent
+  expect(m.sent.filter((s) => s.action === 'editor-choice')).toHaveLength(1)
+  await page.getByTestId('set-editor-path').fill('C:\\Tools\\edit.exe')
+  await page.getByTestId('set-editor-save').click()
+  await expect.poll(() => m.sent.filter((s) => s.action === 'editor-choice').at(-1)?.body).toEqual({ editor: 'custom', editorPath: 'C:\\Tools\\edit.exe' })
+  await expect(page.getByTestId('set-editor')).toHaveValue('custom')
+})
+
+test('a refused editor says why and keeps the old choice', async ({ page }) => {
+  const m = await open(page)
+  m.fail['editor-choice'] = 'the editor program was not found: C:\\x.exe'
+  await page.getByTestId('set-editor').selectOption('cursor')
+  await expect(page.getByTestId('settings-error')).toContainText('was not found')
+  await expect(page.getByTestId('set-editor')).toHaveValue('code')
+})
+
+test('the Open button of a project is named after the chosen editor', async ({ page }) => {
+  await open(page, { state: { editor: 'cursor' } })
+  await page.goto(`/?engine=${ENGINE}&token=${TOKEN}#/projects`)
+  await expect(page.getByTestId('panel-code')).toHaveText('Cursor')
+})
+
+test('automatic update check: on at first; switching it off is saved, and the window stops checking by itself', async ({ page }) => {
+  const m = await open(page, { desktop: true })
+  await expect(page.getByTestId('set-auto')).toBeChecked()
+  await expect.poll(() => m.checks).toBeGreaterThan(0)
+  await page.getByTestId('set-auto').click()
+  await expect.poll(() => m.sent.find((s) => s.action === 'update-auto')?.body).toEqual({ all: false })
+  await expect(page.getByTestId('set-auto')).not.toBeChecked()
+  const before = m.checks
+  await page.getByTestId('set-check').click() // Check now still works
+  await expect.poll(() => m.checks).toBe(before + 1)
+})
+
+test('with automatic checks off the window does not check when it starts', async ({ page }) => {
+  const m = await open(page, { desktop: true, state: { updateAuto: false } })
+  await expect(page.getByTestId('set-auto')).not.toBeChecked()
+  await page.waitForTimeout(800)
+  expect(m.checks).toBe(0)
 })

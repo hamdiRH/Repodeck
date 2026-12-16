@@ -3,14 +3,15 @@ import type { EngineStatus } from './useEngine'
 import { applyUpdate, CHECK_EVERY_MS, checkForUpdate, getInvoke, type UpdateState } from './api/update'
 
 /** Checks for an update when the engine is up, then every 24 hours. Only in the desktop window (it knows the install kind). */
-export function useUpdate(status: EngineStatus): { state: UpdateState; apply: () => void; check: () => void } {
+export function useUpdate(status: EngineStatus, auto: boolean | null = true): { state: UpdateState; apply: () => void; check: () => void } {
   const [state, setState] = useState<UpdateState>({ step: 'idle' })
   const busy = useRef(false)
   const engine = status.kind === 'connected' ? status.engine : null
   const kind = engine?.conn.kind
 
   useEffect(() => {
-    if (!engine || !kind) return
+    // `auto` is null until the settings are known, and false when the person switched automatic checks off (Check now still works).
+    if (!engine || !kind || auto !== true) return
     let alive = true
     const run = async () => {
       if (busy.current) return // never replace the card while an update is being installed
@@ -20,7 +21,7 @@ export function useUpdate(status: EngineStatus): { state: UpdateState; apply: ()
     void run()
     const timer = window.setInterval(() => void run(), CHECK_EVERY_MS)
     return () => { alive = false; window.clearInterval(timer) }
-  }, [engine, kind])
+  }, [engine, kind, auto])
 
   const apply = useCallback(() => {
     if (!engine || !kind) return

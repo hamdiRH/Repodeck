@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LANGS, RULES, TERMINALS, THEMES, needsCmderPath, projectsIn, updateLine, withFolder, withoutFolder } from '../../src/settings'
+import { EDITORS, LANGS, RULES, editorLabel, needsEditorPath, TERMINALS, THEMES, needsCmderPath, projectsIn, updateLine, withFolder, withoutFolder } from '../../src/settings'
 import { hasKey } from '../../src/i18n'
 import { parseThemePref, resolveTheme } from '../../src/theme'
 import { parseState } from '../../src/api/state'
@@ -64,4 +64,23 @@ test('the state carries the terminal choice', () => {
   assert.equal(s.terminal, 'cmder')
   assert.equal(s.cmderPath, 'C:\\Tools\\cmder')
   assert.equal(parseState({}).terminal, '')
+})
+
+test('editors: three choices, every label has a text, the path box is only for another program', () => {
+  assert.deepEqual(EDITORS.map((e) => e.id), ['code', 'cursor', 'custom'])
+  for (const e of EDITORS) assert.ok(hasKey(e.label), e.label)
+  assert.equal(needsEditorPath('custom'), true)
+  assert.equal(needsEditorPath('code'), false)
+  assert.equal(editorLabel('code'), 'set.editor.code')
+  assert.equal(editorLabel('cursor'), 'set.editor.cursor')
+  assert.equal(editorLabel('custom'), 'projp.editor')
+  assert.ok(hasKey(editorLabel('custom')))
+})
+
+test('the editor and the automatic update check come from the engine, with safe defaults', () => {
+  const a = parseState({})
+  assert.deepEqual([a.editor, a.editorPath, a.updateAuto], ['code', '', true])
+  const b = parseState({ editor: 'custom', editorPath: 'C:\\e.exe', updateAuto: false })
+  assert.deepEqual([b.editor, b.editorPath, b.updateAuto], ['custom', 'C:\\e.exe', false])
+  assert.equal(parseState({ editor: 'vim' }).editor, 'code')
 })
