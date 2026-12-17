@@ -36,6 +36,7 @@ export const en = {
   'wel.private.title': 'Your data stays on this computer',
   'wel.private.d': 'Repodeck has no server. It only talks to GitHub, and to GitHub Releases to find updates.',
   'wel.autostart': 'Start Repodeck with Windows',
+  'wel.autoupdate': 'Check for updates automatically',
   'wel.account.title': 'Add your first account',
   'wel.account.blurb': 'Each account keeps its own sign-in, name and email, so a push always uses the right one.',
   'wel.account.add': 'Add an account',
