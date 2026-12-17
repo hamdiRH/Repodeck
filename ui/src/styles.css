@@ -702,3 +702,13 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); }
 .clone-card-t b { overflow: hidden; text-overflow: ellipsis; }
 .clone-note { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--radius-2); background: var(--info-bg); color: var(--text); }
 .clone-note .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+
+/* Patch 0073: Scan (board Clone-scan): per-folder pills, bar, so-far line */
+.folder-row.on { border-color: var(--primary); }
+.folder-row .pill { flex: none; }
+.scan-bar { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-top: 8px; }
+.scan-bar i { display: block; height: 100%; background: var(--primary); transition: width .3s; }
+.scan-path { display: flex; gap: 12px; font-size: 12px; margin-top: 4px; }
+.scan-path .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.scan-sofar { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 14px; border-radius: var(--radius-2); background: var(--success-bg); }
+.scan-sofar i { font-style: normal; color: var(--success); font-weight: 700; }

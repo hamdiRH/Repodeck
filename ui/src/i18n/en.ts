@@ -1154,6 +1154,12 @@ export const en = {
   'clone.pill.private': 'Private',
   'clone.pill.public': 'Public',
   'clone.pill.disk': 'On disk',
+  'scan.row.found': '{n} found',
+  'scan.row.scanning': 'Scanning',
+  'scan.row.waiting': 'Waiting',
+  'scan.sofar': 'So far: {found} Git folders found, {fresh} not in Repodeck yet.',
+  'scan.stop': 'Stop',
+  'scan.stopped': 'Stopped early. What was found until then is kept.',
 } as const
 
 export type TextKey = keyof typeof en

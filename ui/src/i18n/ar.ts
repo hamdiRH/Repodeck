@@ -1163,4 +1163,10 @@ export const ar: Partial<Record<TextKey | Two, string>> = {
   'clone.pill.private': 'خاص',
   'clone.pill.public': 'عام',
   'clone.pill.disk': 'على القرص',
+  'scan.row.found': '{n} موجود',
+  'scan.row.scanning': 'جارٍ الفحص',
+  'scan.row.waiting': 'في الانتظار',
+  'scan.sofar': 'حتى الآن: {found} مجلد Git، منها {fresh} غير موجود في Repodeck بعد.',
+  'scan.stop': 'إيقاف',
+  'scan.stopped': 'توقف مبكرًا. ما وُجد حتى ذلك الحين محفوظ.',
 }

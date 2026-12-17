@@ -1156,4 +1156,10 @@ export const fr: Partial<Record<TextKey, string>> = {
   'clone.pill.private': 'Privé',
   'clone.pill.public': 'Public',
   'clone.pill.disk': 'Sur le disque',
+  'scan.row.found': '{n} trouvé(s)',
+  'scan.row.scanning': 'Analyse',
+  'scan.row.waiting': 'En attente',
+  'scan.sofar': 'Jusqu’ici : {found} dossiers Git trouvés, {fresh} pas encore dans Repodeck.',
+  'scan.stop': 'Arrêter',
+  'scan.stopped': 'Arrêté avant la fin. Ce qui a été trouvé est conservé.',
 }
