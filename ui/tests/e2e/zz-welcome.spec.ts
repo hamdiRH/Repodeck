@@ -25,6 +25,7 @@ async function open(page: Page, o: { state?: Record<string, unknown>; tools?: un
     m.sent.push({ action, body })
     if (action === 'welcome-done') m.state.welcome = true
     if (action === 'autostart') m.state.autostart = body.all === true
+    if (action === 'update-auto') m.state.updateAuto = body.all === true
     return route.fulfill({ headers: CORS, json: m.state })
   })
   await page.goto(`/?engine=${ENGINE}&token=${TOKEN}${o.hash ?? '#/projects'}`)
@@ -126,4 +127,37 @@ test('French can be chosen in the welcome steps and is sent to the engine; Arabi
   await page.getByTestId('wel-lang-fr').click()
   await expect.poll(() => m.sent.find((s) => s.action === 'lang')?.body).toEqual({ lang: 'fr' })
   await expect(page.getByTestId('wel-lang-ar')).toBeEnabled()
+})
+
+// Patch 0070: board Welcome. Plain words for the Credential Manager, no "optional" there, auto-update box.
+test('the Credential Manager row says in plain words where passwords stay, with no raw note and no "optional"', async ({ page }) => {
+  await open(page)
+  await page.getByTestId('wel-next').click()
+  await expect(page.getByTestId('wel-gcm')).toContainText('Passwords and tokens stay in Windows')
+  await expect(page.getByTestId('wel-gcm')).not.toContainText('manager')
+  await expect(page.getByTestId('wel-gcm')).not.toContainText('optional')
+  await expect(page.getByTestId('wel-gh')).toContainText('optional')
+  await expect(page.getByTestId('wel-detail-gcm')).toHaveCount(0)
+})
+
+test('the GitHub CLI row keeps the normal text colour and the UI font; only found tools show a mono path', async ({ page }) => {
+  await open(page)
+  await page.getByTestId('wel-next').click()
+  const row = page.getByTestId('wel-gh')
+  const text = await row.evaluate((el) => getComputedStyle(el.querySelector('b')!).color)
+  const body = await page.evaluate(() => getComputedStyle(document.body).color)
+  expect(text).toBe(await page.getByTestId('wel-git').evaluate((el) => getComputedStyle(el.querySelector('b')!).color))
+  expect(body).toBe(text)
+  const family = await row.evaluate((el) => getComputedStyle(el.querySelector('.small')!).fontFamily)
+  expect(family).not.toContain('Mono')
+  await expect(page.getByTestId('wel-detail-git')).toBeVisible()
+})
+
+test('Check for updates automatically is on by default and is saved when you change it', async ({ page }) => {
+  const m = await open(page)
+  await page.getByTestId('wel-next').click()
+  await expect(page.getByTestId('wel-autoupdate')).toBeChecked()
+  await page.getByTestId('wel-autoupdate').click()
+  await expect(page.getByTestId('wel-autoupdate')).not.toBeChecked()
+  expect(m.sent.find((x) => x.action === 'update-auto')?.body).toEqual({ all: false })
 })

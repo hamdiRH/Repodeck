@@ -40,6 +40,7 @@ export const ar: Partial<Record<TextKey | Two, string>> = {
   'wel.private.title': 'بياناتك تبقى على هذا الكمبيوتر',
   'wel.private.d': 'ليس لدى Repodeck خادم. يتصل بـ GitHub فقط، وبـ GitHub Releases للبحث عن التحديثات.',
   'wel.autostart': 'تشغيل Repodeck مع Windows',
+  'wel.autoupdate': 'البحث عن التحديثات تلقائيًا',
   'wel.account.title': 'أضف حسابك الأول',
   'wel.account.blurb': 'يحتفظ كل حساب بتسجيل دخوله واسمه وبريده، فيستخدم كل دفع الحساب الصحيح.',
   'wel.account.add': 'إضافة حساب',

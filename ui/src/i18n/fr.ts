@@ -38,6 +38,7 @@ export const fr: Partial<Record<TextKey, string>> = {
   'wel.private.title': 'Vos données restent sur cet ordinateur',
   'wel.private.d': 'Repodeck n’a pas de serveur. Il parle seulement à GitHub, et à GitHub Releases pour trouver les mises à jour.',
   'wel.autostart': 'Démarrer Repodeck avec Windows',
+  'wel.autoupdate': 'Rechercher les mises à jour automatiquement',
   'wel.account.title': 'Ajoutez votre premier compte',
   'wel.account.blurb': 'Chaque compte garde sa propre connexion, son nom et son e-mail, donc un push utilise toujours le bon.',
   'wel.account.add': 'Ajouter un compte',

@@ -32,7 +32,7 @@ export function checkRows(tools: Tool[]): CheckRow[] {
   return [
     { id: 'git', found: !git || git.ok, optional: false, detail: where(git), help: HELP.git },
     { id: 'gh', found: !!gh && gh.ok, optional: true, detail: where(gh), help: HELP.gh },
-    { id: 'gcm', found: !helper || helper.ok, optional: true, detail: helper?.ok ? helper.note : '', help: HELP.gcm },
+    { id: 'gcm', found: !helper || helper.ok, optional: true, detail: '', help: HELP.gcm },
   ]
 }
 

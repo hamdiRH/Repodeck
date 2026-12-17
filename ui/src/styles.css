@@ -670,3 +670,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); }
 .about-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .about-actions a.btn { text-decoration: none; }
 @media (max-width: 900px) { .ext-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .about-grid { grid-template-columns: 1fr; } }
+
+/* Patch 0070: Welcome (board Welcome): the row text stays plain, only the round icon carries the colour */
+.wel-chk.ok, .wel-chk.warn, .wel-chk.bad { color: var(--text); }
+.wel-chk .small { font-size: 12.5px; }
