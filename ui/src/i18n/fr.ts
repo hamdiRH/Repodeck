@@ -1149,4 +1149,11 @@ export const fr: Partial<Record<TextKey, string>> = {
   'add.ready.noSsh': 'Pas encore de clé SSH. Facultatif. Vous pourrez en créer une dans Comptes.',
   'add.finish': 'Terminer',
   'add.scan': 'Chercher les projets dans des dossiers',
+  'clone.list.or': 'ou choisissez-en un dans vos comptes',
+  'clone.list.refresh': 'Actualiser',
+  'clone.list.cloned': 'Déjà cloné',
+  'clone.list.updated': 'Mis à jour {when}',
+  'clone.pill.private': 'Privé',
+  'clone.pill.public': 'Public',
+  'clone.pill.disk': 'Sur le disque',
 }

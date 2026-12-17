@@ -1147,6 +1147,13 @@ export const en = {
   'add.ready.noSsh': 'No SSH key yet. Optional. You can make one later in Accounts.',
   'add.finish': 'Finish',
   'add.scan': 'Scan folders for projects',
+  'clone.list.or': 'or pick one from your accounts',
+  'clone.list.refresh': 'Refresh',
+  'clone.list.cloned': 'Cloned already',
+  'clone.list.updated': 'Updated {when}',
+  'clone.pill.private': 'Private',
+  'clone.pill.public': 'Public',
+  'clone.pill.disk': 'On disk',
 } as const
 
 export type TextKey = keyof typeof en

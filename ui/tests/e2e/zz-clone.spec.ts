@@ -20,7 +20,8 @@ const STATE = {
   cloneDir: 'C:\\code',
 }
 
-async function openClone(page: Page) {
+async function openClone(page: Page, repoList?: (r: import('@playwright/test').Route) => Promise<void>) {
+  await page.route('**/api/repo-list', repoList ?? ((r) => r.fulfill({ json: { repos: [] } })))
   await page.route('**/api/state', (r) => r.fulfill({ json: STATE }))
   await page.route('**/api/git-status', (r) => r.fulfill({ json: { git: {} } }))
   await page.goto(`/?engine=${MOCK}&token=${TOKEN}#/projects`)
@@ -62,21 +63,30 @@ test('the account follows the owner: rule first, same username next, default oth
   await expect(page.getByTestId('clone-account-why')).not.toContainText('Suggested')
 })
 
-test('"Choose from my repositories" lists, filters and fills the repository; a failure is shown', async ({ page }) => {
-  await openClone(page)
+test('the list of the account loads when the window opens, with cards, a filter, a pick and a failure on Refresh', async ({ page }) => {
   let asked: unknown = null
-  await page.route('**/api/repo-list', async (r) => {
+  const iso = (ms: number) => new Date(Date.now() - ms).toISOString()
+  await openClone(page, async (r) => {
     asked = r.request().postDataJSON()
-    await r.fulfill({ json: { repos: [{ name: 'bob/alpha', private: true, description: 'First' }, { name: 'bob/beta', private: false, description: '' }, { name: 'acme/gamma', private: false, description: 'Third tool' }] } })
+    await r.fulfill({ json: { repos: [{ name: 'bob/alpha', private: true, description: 'First', updated: iso(3 * 3600e3) }, { name: 'bob/beta', private: false, description: '', updated: iso(30 * 3600e3) }, { name: 'acme/gamma', private: false, description: 'Third tool' }, { name: 'bob/plain', private: false, description: '', updated: iso(86400e3) }] } })
   })
-  await page.getByTestId('clone-load').click()
-  await expect(page.getByTestId('clone-repo')).toHaveCount(3)
+  await expect(page.getByTestId('clone-repo')).toHaveCount(4)
   expect(asked).toMatchObject({ id: 'a1' })
-  await expect(page.getByTestId('clone-repo').first()).toContainText('(private)')
+  const first = page.getByTestId('clone-repo').first()
+  await expect(first).toContainText('bob/alpha')
+  await expect(first).toContainText('Private')
+  await expect(first).toContainText('Updated 3 hours ago')
+  await expect(first).toHaveAttribute('data-pill', 'private')
+  await expect(page.getByTestId('clone-repo').nth(1)).toContainText('Public')
+  await expect(page.getByTestId('clone-repo').nth(1)).toContainText('Updated 1 day ago')
+  await expect(page.getByTestId('clone-repo').nth(3)).toHaveAttribute('data-pill', 'disk') // bob/plain is already a project
+  await expect(page.getByTestId('clone-repo').nth(3)).toContainText('On disk')
+  await expect(page.getByTestId('clone-repo').nth(3)).toContainText('Cloned already')
   await page.getByTestId('clone-filter').fill('third')
   await expect(page.getByTestId('clone-repo')).toHaveCount(1)
-  await page.getByTestId('clone-repo').getByRole('button').click()
+  await page.getByTestId('clone-repo').click()
   await expect(page.getByTestId('clone-url')).toHaveValue('acme/gamma')
+  await expect(page.getByTestId('clone-repo')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('clone-account')).toHaveValue('a2') // chosen by the rule for acme
   await page.getByTestId('clone-filter').fill('zzz')
   await expect(page.getByTestId('clone-list-empty')).toBeVisible()
@@ -85,6 +95,14 @@ test('"Choose from my repositories" lists, filters and fills the repository; a f
   await page.route('**/api/repo-list', (r) => r.fulfill({ status: 400, json: { error: 'the saved login has expired, sign out and sign in again' } }))
   await page.getByTestId('clone-load').click()
   await expect(page.getByTestId('clone-list-error')).toContainText('expired')
+})
+
+test('choosing another account loads the list of that account', async ({ page }) => {
+  const ids: string[] = []
+  await openClone(page, async (r) => { ids.push((r.request().postDataJSON() as { id: string }).id); await r.fulfill({ json: { repos: [] } }) })
+  await expect.poll(() => ids).toEqual(['a1'])
+  await page.getByTestId('clone-account').selectOption('a2')
+  await expect.poll(() => ids).toEqual(['a1', 'a2'])
 })
 
 test('cloning sends the choices, shows the engine message, and a failure keeps the window open', async ({ page }) => {

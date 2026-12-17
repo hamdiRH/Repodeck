@@ -688,3 +688,17 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); }
 .ready-list i { font-style: normal; font-weight: 700; width: 18px; flex: none; text-align: center; }
 .ready-list .ok i { color: var(--success); }
 .ready-list .warn i { color: var(--warning); }
+
+/* Patch 0072: Clone (board Clone-scan): repository cards, divider, account note */
+.clone-or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12.5px; }
+.clone-or::after { content: ''; flex: 1; border-top: 1px solid var(--border); order: 1; }
+.clone-or .btn { order: 2; }
+.clone-cards { display: flex; flex-direction: column; gap: 8px; }
+.clone-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow: auto; }
+.clone-card { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: start; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-2); background: var(--surface-2); color: var(--text); cursor: pointer; font: inherit; }
+.clone-card:hover { background: var(--hover); }
+.clone-card.on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.clone-card-t { display: flex; flex-direction: column; min-width: 0; }
+.clone-card-t b { overflow: hidden; text-overflow: ellipsis; }
+.clone-note { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--radius-2); background: var(--info-bg); color: var(--text); }
+.clone-note .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
