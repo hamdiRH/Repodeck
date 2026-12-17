@@ -178,3 +178,62 @@ func TestScanActionReportsNewProjectsAndSavesTheDepth(t *testing.T) {
 		t.Fatalf("missing folder: %v", err)
 	}
 }
+
+func TestScanProgressHasOneRowPerFolderWithFoundCountsAndNewOnes(t *testing.T) {
+	isolatedGit(t)
+	a, b := t.TempDir(), t.TempDir()
+	fakeRepo(t, filepath.Join(a, "one"), "https://github.com/o/one")
+	fakeRepo(t, filepath.Join(a, "two"), "https://github.com/o/two")
+	fakeRepo(t, filepath.Join(b, "three"), "https://github.com/o/three")
+	progress.mu.Lock()
+	progress.known = []string{filepath.Join(a, "one")}
+	progress.mu.Unlock()
+	scan([]string{a, b}, 0)
+	p := scanProgress()
+	rows := p["rows"].([]scanRow)
+	if len(rows) != 2 || rows[0].Folder != filepath.Clean(a) || rows[0].Found != 2 || rows[1].Found != 1 {
+		t.Fatalf("rows %+v", rows)
+	}
+	for _, r := range rows {
+		if r.State != "done" {
+			t.Fatalf("row not done: %+v", r)
+		}
+	}
+	if p["found"] != int64(3) || p["new"] != int64(2) {
+		t.Fatalf("found %v new %v", p["found"], p["new"])
+	}
+	if p["stopped"] != false {
+		t.Fatal("stopped without a stop")
+	}
+}
+
+func TestScanStopEndsTheWalkAndKeepsWhatWasFound(t *testing.T) {
+	isolatedGit(t)
+	a, b := t.TempDir(), t.TempDir()
+	fakeRepo(t, filepath.Join(a, "one"), "https://github.com/o/one")
+	fakeRepo(t, filepath.Join(b, "two"), "https://github.com/o/two")
+	scanStop() // nothing runs: it must not leave a stop behind for the next scan
+	if scanProgress()["stopped"] == true {
+		t.Fatal("a stop with no scan running was kept")
+	}
+	scanStep = func(p string) {
+		if filepath.Base(p) == "one" {
+			scanStop() // the user presses Stop while the first folder is walked
+		}
+	}
+	defer func() { scanStep = nil }()
+	got := scan([]string{a, b}, 0)
+	if len(got) != 1 || filepath.Base(got[0]) != "one" {
+		t.Fatalf("kept %v, want only the project found before Stop", got)
+	}
+	p := scanProgress()
+	rows := p["rows"].([]scanRow)
+	if p["stopped"] != true || rows[0].State != "done" || rows[1].State != "waiting" {
+		t.Fatalf("stopped %v rows %+v", p["stopped"], rows)
+	}
+	scanStep = nil
+	scan([]string{a, b}, 0) // the next scan starts clean
+	if scanProgress()["stopped"] != false {
+		t.Fatal("the stop leaked into the next scan")
+	}
+}

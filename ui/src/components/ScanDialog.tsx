@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { t, tn } from '../i18n'
 import { BrowseButton } from './BrowseDialog'
 import { startFolder } from '../browse'
-import { MAX_DEPTH, MIN_DEPTH, addFolder, clampDepth, leaf, parseProgress, parseResult, type ScanProgress, type ScanResult } from '../scan'
+import { MAX_DEPTH, MIN_DEPTH, NO_PROGRESS, addFolder, clampDepth, leaf, parseProgress, parseResult, rowOf, scanPercent, type ScanProgress, type ScanResult } from '../scan'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
 type Props = { initialFolders: string[]; initialDepth: number; ask: Ask; onScanned: (r: ScanResult) => void; onClose: () => void }
@@ -17,7 +17,7 @@ export function ScanDialog({ initialFolders, initialDepth, ask, onScanned, onClo
   const [input, setInput] = useState('')
   const [inputErr, setInputErr] = useState<'relative' | 'duplicate' | ''>('')
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
-  const [progress, setProgress] = useState<ScanProgress>({ running: false, visited: 0, found: 0, folder: '' })
+  const [progress, setProgress] = useState<ScanProgress>(NO_PROGRESS)
   const alive = useRef(true)
   const running = phase.kind === 'running'
 
@@ -43,9 +43,10 @@ export function ScanDialog({ initialFolders, initialDepth, ask, onScanned, onClo
     setInput('')
     setInputErr('')
   }
+  const stop = () => { void ask('scan-stop').catch(() => undefined) }
   const start = async () => {
     setPhase({ kind: 'running' })
-    setProgress({ running: true, visited: 0, found: 0, folder: '' })
+    setProgress({ ...NO_PROGRESS, running: true })
     try {
       const res = await ask('scan', { folders, depth })
       const result = parseResult(res)
@@ -67,12 +68,17 @@ export function ScanDialog({ initialFolders, initialDepth, ask, onScanned, onClo
             <span id="scan-folders-label">{t('scan.folders')}</span>
             {folders.length === 0 && <small className="muted" data-testid="scan-none">{t('scan.none')}</small>}
             <ul className="folder-list" aria-labelledby="scan-folders-label" data-testid="scan-folders">
-              {folders.map((f) => (
-                <li key={f} className="folder-row" data-testid="scan-folder">
-                  <span className="mono">{f}</span>
+              {folders.map((f) => {
+                const row = rowOf(progress.rows, f)
+                const show = running || phase.kind === 'done'
+                return (
+                <li key={f} className={row?.state === 'scanning' && running ? 'folder-row on' : 'folder-row'} data-testid="scan-folder" data-state={show ? row?.state ?? '' : ''}>
+                  <span className="mono grow">{f}</span>
+                  {show && row && <span className={`pill small ${row.state === 'done' ? 'ok' : row.state === 'scanning' ? 'info' : 'warn'}`} data-testid="scan-row-pill">{row.state === 'done' ? t('scan.row.found', { n: row.found }) : t(row.state === 'scanning' ? 'scan.row.scanning' : 'scan.row.waiting')}</span>}
                   <button type="button" className="btn" disabled={running} aria-label={t('scan.remove.aria', { folder: f })} onClick={() => setFolders(folders.filter((x) => x !== f))}>{t('scan.remove')}</button>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           </div>
           <label className="field">
@@ -98,12 +104,20 @@ export function ScanDialog({ initialFolders, initialDepth, ask, onScanned, onClo
             <div className="card" role="status" data-testid="scan-progress">
               <div>{progress.folder ? t('scan.running', { folder: progress.folder }) : t('scan.wait')}</div>
               <div className="muted">{t('scan.progress', { visited: progress.visited.toLocaleString('en-US'), found: progress.found })}</div>
+              {progress.rows.length > 0 && (
+                <>
+                  <div className="scan-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scanPercent(progress.rows)} data-testid="scan-bar"><i style={{ width: `${scanPercent(progress.rows)}%` }} /></div>
+                  <div className="scan-path"><span className="mono grow" data-testid="scan-path">{progress.path || progress.folder}</span><span className="muted">{scanPercent(progress.rows)}%</span></div>
+                  <div className="scan-sofar" data-testid="scan-sofar"><i aria-hidden="true">✓</i>{t('scan.sofar', { found: progress.found, fresh: progress.fresh })}</div>
+                </>
+              )}
             </div>
           )}
           {phase.kind === 'failed' && <p className="bad" role="alert" data-testid="scan-error">{t('scan.failed', { reason: phase.reason })}</p>}
           {phase.kind === 'done' && (
             <div className="card" role="status" data-testid="scan-result">
               <strong>{t('scan.done', { added: phase.result.added, total: phase.result.total })}</strong>
+              {phase.result.stopped && <span className="muted" data-testid="scan-stopped">{t('scan.stopped')}</span>}
               {phase.result.addedPaths.length > 0 && (
                 <>
                   <span className="muted">{t('scan.new')}</span>
@@ -118,6 +132,7 @@ export function ScanDialog({ initialFolders, initialDepth, ask, onScanned, onClo
         </div>
         <div className="modal-foot">
           <span className="spacer" />
+          {running && <button type="button" className="btn" data-testid="scan-stop" onClick={stop}>{t('scan.stop')}</button>}
           <button type="button" className="btn" data-testid="scan-close" disabled={running} onClick={onClose}>{t('scan.close')}</button>
           <button type="button" className="btn-primary" data-testid="scan-start" disabled={running || folders.length === 0} onClick={() => void start()}>{t('scan.start')}</button>
         </div>

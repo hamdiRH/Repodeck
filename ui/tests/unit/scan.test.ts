@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addFolder, clampDepth, cleanPath, isAbsolutePath, leaf, parseProgress, parseResult, MAX_DEPTH, MIN_DEPTH } from '../../src/scan'
+import { addFolder, clampDepth, cleanPath, isAbsolutePath, leaf, parseProgress, parseResult, MAX_DEPTH, MIN_DEPTH, NO_PROGRESS, rowOf, scanPercent } from '../../src/scan'
 import { parseState } from '../../src/api/state'
 
 test('absolute paths: drive, network and Unix; relative ones are refused', () => {
@@ -30,11 +30,11 @@ test('depth is kept between the engine limits', () => {
 })
 
 test('progress and result are read safely', () => {
-  assert.deepEqual(parseProgress({ running: true, visited: 12, found: 2, folder: 'C:\\x' }), { running: true, visited: 12, found: 2, folder: 'C:\\x' })
-  assert.deepEqual(parseProgress(null), { running: false, visited: 0, found: 0, folder: '' })
+  assert.deepEqual(parseProgress({ running: true, visited: 12, found: 2, folder: 'C:\\x' }), { ...NO_PROGRESS, running: true, visited: 12, found: 2, folder: 'C:\\x' })
+  assert.deepEqual(parseProgress(null), NO_PROGRESS)
   assert.equal(parseProgress({ visited: -4 }).visited, 0)
-  assert.deepEqual(parseResult({ added: 2, addedPaths: ['a', 7, 'b'], repos: [{}, {}, {}] }), { added: 2, addedPaths: ['a', 'b'], total: 3 })
-  assert.deepEqual(parseResult({}), { added: 0, addedPaths: [], total: 0 })
+  assert.deepEqual(parseResult({ added: 2, addedPaths: ['a', 7, 'b'], repos: [{}, {}, {}] }), { added: 2, addedPaths: ['a', 'b'], total: 3, stopped: false })
+  assert.deepEqual(parseResult({}), { added: 0, addedPaths: [], total: 0, stopped: false })
 })
 
 test('leaf gives the last folder name', () => {
@@ -47,4 +47,27 @@ test('the state carries the scan depth, with the default when missing or wrong',
   assert.equal(parseState({}).scanDepth, 5)
   assert.equal(parseState({ scanDepth: 0 }).scanDepth, 5)
   assert.equal(parseState({ scanDepth: '4' }).scanDepth, 5)
+})
+
+test('progress rows, the new count, the current path and stopped are read; bad rows are dropped', () => {
+  const p = parseProgress({ running: true, visited: 5, found: 3, new: 2, folder: 'C:\\a', path: 'C:\\a\\x', stopped: true, rows: [{ folder: 'C:\\a', state: 'scanning', found: 1 }, { folder: 'D:\\b', state: 'weird', found: -4 }, { state: 'done' }, 7] })
+  assert.equal(p.fresh, 2)
+  assert.equal(p.path, 'C:\\a\\x')
+  assert.equal(p.stopped, true)
+  assert.deepEqual(p.rows, [{ folder: 'C:\\a', state: 'scanning', found: 1 }, { folder: 'D:\\b', state: 'waiting', found: 0 }])
+})
+
+test('percent counts finished folders and half of the one being walked', () => {
+  assert.equal(scanPercent([]), 0)
+  assert.equal(scanPercent([{ folder: 'a', state: 'waiting', found: 0 }]), 0)
+  assert.equal(scanPercent([{ folder: 'a', state: 'done', found: 1 }, { folder: 'b', state: 'scanning', found: 0 }, { folder: 'c', state: 'waiting', found: 0 }]), 50)
+  assert.equal(scanPercent([{ folder: 'a', state: 'done', found: 1 }, { folder: 'b', state: 'done', found: 0 }]), 100)
+})
+
+test('a row is found by folder without caring for case or a trailing slash; stopped comes from the result', () => {
+  const rows = [{ folder: 'C:\\Code', state: 'done' as const, found: 3 }]
+  assert.equal(rowOf(rows, 'c:\\code\\')?.found, 3)
+  assert.equal(rowOf(rows, 'D:\\x'), undefined)
+  assert.equal(parseResult({ added: 1, addedPaths: ['x'], repos: [{}], stopped: true }).stopped, true)
+  assert.equal(parseResult({}).stopped, false)
 })

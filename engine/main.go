@@ -391,7 +391,13 @@ func action(name string, q request) (map[string]any, error) {
 		}
 		c.ScanDepth = scanDepthOr(q.Depth, c.ScanDepth)
 		known := c.Repos
+		progress.mu.Lock()
+		progress.known = slices.Clone(known)
+		progress.mu.Unlock()
 		c.Repos = merge(known, scan(folders, c.ScanDepth), c.Removed)
+		if progress.stop.Load() {
+			extra["stopped"] = true
+		}
 		added := slices.DeleteFunc(slices.Clone(c.Repos), func(p string) bool { return hasPath(known, p) })
 		done, failed := assignMany(c, matches(c, added))
 		if len(failed) > 0 {
@@ -737,6 +743,8 @@ func handler(host, token string, quit func()) http.Handler {
 				res = map[string]any{}
 			case "scan-progress":
 				res = scanProgress() // does not take the lock: it is read while a scan runs
+			case "scan-stop":
+				res = scanStop() // does not take the lock either: it ends the scan that holds it
 			case "browse":
 				res, err = browse(q.Path, q.Files) // read only, no lock
 			case "update-check":
