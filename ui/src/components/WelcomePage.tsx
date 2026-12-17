@@ -144,7 +144,7 @@ export function WelcomePage({ state, ask, refresh, onDone }: Props) {
         </div>
       </div>
 
-      {adding && <AddAccountDialog existing={state.accounts.map((a) => a.username)} ask={ask} save={save} onClose={() => setAdding(false)} />}
+      {adding && <AddAccountDialog existing={state.accounts.map((a) => a.username)} ask={ask} save={save} onClose={() => setAdding(false)} onScan={() => { setAdding(false); setScanning(true) }} />}
       {scanning && <ScanDialog initialFolders={state.folders} initialDepth={state.scanDepth} ask={ask} onScanned={() => { void refresh() }} onClose={() => setScanning(false)} />}
     </div>
   )

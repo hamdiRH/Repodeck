@@ -170,7 +170,7 @@ export function AccountsPage({ item, connected, state, error, ask, refresh, hash
             onDefault={() => void makeDefault(chosen.id)} onCheck={() => { const a = accountOf(chosen.id); if (a) void check([a], true) }} onSignIn={() => void signInAgain(chosen.id)} onRemove={() => setRemoving(chosen)} />}
         </div>
       )}
-      {adding && state && <AddAccountDialog existing={state.accounts.map((a) => a.username)} ask={ask} save={save} onClose={() => setAdding(false)} />}
+      {adding && state && <AddAccountDialog existing={state.accounts.map((a) => a.username)} ask={ask} save={save} onClose={() => setAdding(false)} onScan={() => { setAdding(false); window.location.hash = '/projects?do=scan' }} />}
       {removing && <RemoveAccountDialog label={removing.label} remove={() => remove(removing.id)} onClose={() => setRemoving(null)} />}
     </section>
   )

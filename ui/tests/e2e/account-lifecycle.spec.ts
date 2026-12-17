@@ -24,9 +24,16 @@ async function addAccount(page: Page, o: { user: string; name: string; email?: s
   await page.getByTestId('add-name').fill(o.name)
   if (o.email) await page.getByTestId('add-email').fill(o.email)
   if (o.noReply) { await page.getByTestId('no-reply').click(); await expect(page.getByTestId('add-email')).toHaveValue(o.noReply) }
+  if (o.asDefault !== undefined) await page.getByTestId('make-default').setChecked(o.asDefault)
   await page.getByTestId('add-continue').click()
   await expect(page.getByTestId('add-dialog')).toHaveAttribute('data-step', '4')
-  if (o.asDefault !== undefined) await page.getByTestId('make-default').setChecked(o.asDefault)
+}
+
+/** Save, see the ready screen, press Finish (patch 0071: the dialog stays open until Finish). */
+async function saveAndFinish(page: Page) {
+  await page.getByTestId('add-save').click()
+  await expect(page.getByTestId('add-ready')).toBeVisible()
+  await page.getByTestId('add-finish').click()
 }
 
 test.beforeEach(async ({ page }) => {
@@ -37,9 +44,9 @@ test.beforeEach(async ({ page }) => {
 test('1. the first account becomes the default, with its colour and identity saved', async ({ page }) => {
   await expect(page.getByTestId('accounts-empty')).toBeVisible()
   await addAccount(page, { user: 'alice-e2e', name: 'Alice', email: 'alice@example.com', color: 2 })
-  await expect(page.getByTestId('make-default')).toBeChecked() // nothing else exists yet
+  await expect(page.getByTestId('review-default')).toHaveText('This will be your default account.') // nothing else exists yet
   await expect(page.getByTestId('review-identity')).toHaveText('Commits as Alice <alice@example.com>')
-  await page.getByTestId('add-save').click()
+  await saveAndFinish(page)
   await expect(page.getByTestId('add-dialog')).toHaveCount(0)
   const row = page.getByTestId('account-row')
   await expect(row).toHaveCount(1)
@@ -54,8 +61,8 @@ test('1. the first account becomes the default, with its colour and identity sav
 
 test('2. a second account is not the default unless asked; the no-reply button fills the email', async ({ page }) => {
   await addAccount(page, { user: 'bob-e2e', name: 'Bob', label: 'Work', noReply: '12345+bob-e2e@users.noreply.github.com', asDefault: false })
-  await expect(page.getByTestId('make-default')).not.toBeChecked()
-  await page.getByTestId('add-save').click()
+  await expect(page.getByTestId('review-default')).toHaveText('Not the default account.')
+  await saveAndFinish(page)
   await expect(page.getByTestId('add-dialog')).toHaveCount(0)
   const rows = page.getByTestId('account-row')
   await expect(rows).toHaveCount(2)

@@ -1131,6 +1131,22 @@ export const en = {
   'about.notes': 'Release notes',
   'about.update': 'Updates',
   'about.update.note': 'Repodeck checks GitHub Releases when it starts. Every update is checked against the signing key before it is used.',
+  'add.stepTitle.1': 'How do you want to sign in?',
+  'add.stepTitle.2': 'Sign in',
+  'add.stepTitle.3': 'Commit identity',
+  'add.stepTitle.4': 'Check and save',
+  'add.recommended': 'Recommended',
+  'add.review.defaultYes': 'This will be your default account.',
+  'add.review.defaultNo': 'Not the default account.',
+  'add.ready.title': '{user} is ready',
+  'add.ready.gh': 'Signed in with GitHub CLI',
+  'add.ready.browser': 'Signed in with the browser (Windows keeps the token)',
+  'add.ready.ssh': 'SSH key checked',
+  'add.ready.identity': 'Commit identity saved',
+  'add.ready.default': 'This is your default account',
+  'add.ready.noSsh': 'No SSH key yet. Optional. You can make one later in Accounts.',
+  'add.finish': 'Finish',
+  'add.scan': 'Scan folders for projects',
 } as const
 
 export type TextKey = keyof typeof en

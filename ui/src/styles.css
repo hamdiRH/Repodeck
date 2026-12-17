@@ -674,3 +674,17 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); }
 /* Patch 0070: Welcome (board Welcome): the row text stays plain, only the round icon carries the colour */
 .wel-chk.ok, .wel-chk.warn, .wel-chk.bad { color: var(--text); }
 .wel-chk .small { font-size: 12.5px; }
+
+/* Patch 0071: Add account (board Add-account): step line over the title, recommended pill, ready screen */
+.add-head { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.add-head h2 { margin: 0; }
+.add-stepline { font: 500 11.5px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.method strong { display: flex; align-items: center; gap: 8px; }
+.method.on { box-shadow: 0 0 0 1px var(--primary); }
+.method em { font-style: normal; }
+.add-check { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--success-bg); color: var(--success); font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+.ready-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ready-list li { display: flex; align-items: flex-start; gap: 10px; }
+.ready-list i { font-style: normal; font-weight: 700; width: 18px; flex: none; text-align: center; }
+.ready-list .ok i { color: var(--success); }
+.ready-list .warn i { color: var(--warning); }

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { START, METHODS, usernameError, canLeaveStep1, canLeaveStep2, draftBody, edit, usesSsh } from '../../src/addAccount'
+import { START, METHODS, usernameError, canLeaveStep1, canLeaveStep2, draftBody, edit, usesSsh, isNoReply, readyLines, recommendedMethod, STEP_TITLES } from '../../src/addAccount'
 import { hasKey } from '../../src/i18n'
 
 test('user name rules match the engine, case does not matter for duplicates', () => {
@@ -84,4 +84,28 @@ test('the colours are exactly the ones the engine accepts', async () => {
   const go = readFileSync(new URL('../../../engine/daily.go', import.meta.url), 'utf8')
   const list = /var accountColors = \[\]string\{([^}]*)\}/.exec(go)![1]!.match(/#[0-9a-f]{6}/g)
   assert.deepEqual([...COLORS], list)
+})
+
+test('the recommended way is GitHub CLI when gh is installed, the browser otherwise', () => {
+  assert.equal(recommendedMethod(true), 'gh')
+  assert.equal(recommendedMethod(false), 'browser')
+  assert.equal(METHODS[0]!.id, 'gh')
+})
+
+test('the no-reply box is on exactly for a GitHub no-reply address', () => {
+  assert.equal(isNoReply('12345+bob@users.noreply.github.com'), true)
+  assert.equal(isNoReply(' bob@users.noreply.github.com '), true)
+  assert.equal(isNoReply('bob@example.com'), false)
+  assert.equal(isNoReply(''), false)
+})
+
+test('the ready screen lists sign-in and identity, the default, and the optional SSH hint only without SSH', () => {
+  const base = { ...START, username: 'bob' }
+  assert.deepEqual(readyLines({ ...base, method: 'gh' }).map((l) => l.key), ['add.ready.gh', 'add.ready.identity', 'add.ready.noSsh'])
+  assert.deepEqual(readyLines({ ...base, method: 'browser', makeDefault: true }).map((l) => [l.key, l.ok]), [['add.ready.browser', true], ['add.ready.identity', true], ['add.ready.default', true], ['add.ready.noSsh', false]])
+  assert.deepEqual(readyLines({ ...base, method: 'ssh-new' }).map((l) => l.key), ['add.ready.ssh', 'add.ready.identity'])
+})
+
+test('every step has a title text', () => {
+  for (const n of [1, 2, 3, 4] as const) assert.ok(hasKey(STEP_TITLES[n]))
 })
