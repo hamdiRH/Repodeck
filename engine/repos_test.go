@@ -51,7 +51,7 @@ func TestListReposPagesAndKeepsTokenPrivate(t *testing.T) {
 				if i > 0 {
 					fmt.Fprint(w, ",")
 				}
-				fmt.Fprintf(w, `{"full_name":"bob/r%d","private":%v,"description":"d\u0007  x"}`, i, i == 0)
+				fmt.Fprintf(w, `{"full_name":"bob/r%d","private":%v,"description":"d\u0007  x","updated_at":"2026-12-16T10:00:00Z"}`, i, i == 0)
 			}
 			fmt.Fprint(w, "]")
 			return
@@ -69,6 +69,9 @@ func TestListReposPagesAndKeepsTokenPrivate(t *testing.T) {
 	}
 	if len(list) != repoPageSize+1 || list[0].Name != "bob/r0" || !list[0].Private || list[len(list)-1].Name != "org/last" {
 		t.Fatalf("unexpected list: %d items, first %+v", len(list), list[0])
+	}
+	if list[0].Updated != "2026-12-16T10:00:00Z" || list[len(list)-1].Updated != "" {
+		t.Fatalf("updated time not passed on: %q / %q", list[0].Updated, list[len(list)-1].Updated)
 	}
 	if list[0].Description != "d x" {
 		t.Fatalf("description not cleaned: %q", list[0].Description)

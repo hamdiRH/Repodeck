@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AppState } from '../api/state'
-import { accountName, filterRepos, isAbsolute, parseRepoInput, parseRepoList, suggestAccount, type RemoteRepo } from '../clone'
+import { accountName, filterRepos, isAbsolute, isPicked, parseRepoInput, parseRepoList, repoPill, suggestAccount, type RemoteRepo } from '../clone'
+import { ago } from '../workspace'
 import { startFolder } from '../browse'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
 import { BrowseButton } from './BrowseDialog'
 
 type Ask = (action: string, body?: Record<string, unknown>) => Promise<Record<string, unknown>>
@@ -38,15 +39,19 @@ export function CloneDialog({ state, ask, onCloned, onClose }: Props) {
   // follow the suggestion until the user picks an account themselves
   useEffect(() => { if (suggestion && !touched && suggestion.id) setAccount(suggestion.id) }, [suggestion, touched])
 
+  // the list of the chosen account loads when the window opens and again when another account is chosen; an old answer never replaces a newer one
+  const asked = useRef(0)
   const load = async () => {
+    const mine = ++asked.current
     setLookup({ kind: 'loading' })
     try {
       const r = parseRepoList(await ask('repo-list', { id: account }))
-      if (alive.current) setLookup({ kind: 'ready', repos: r })
+      if (alive.current && mine === asked.current) setLookup({ kind: 'ready', repos: r })
     } catch (e) {
-      if (alive.current) setLookup({ kind: 'failed', reason: reason(e) })
+      if (alive.current && mine === asked.current) setLookup({ kind: 'failed', reason: reason(e) })
     }
   }
+  useEffect(() => { if (account !== '') void load() }, [account])
   const start = async () => {
     setPhase({ kind: 'running' })
     try {
@@ -77,35 +82,38 @@ export function CloneDialog({ state, ask, onCloned, onClose }: Props) {
             <small className={url.trim() !== '' && !ref ? 'bad' : 'muted'} data-testid="clone-url-hint">{url.trim() !== '' && !ref ? t('clone.repo.bad') : t('clone.repo.hint')}</small>
           </label>
 
-          <div className="field">
-            <div className="row">
-              <button type="button" className="btn" data-testid="clone-load" disabled={running || account === '' || lookup.kind === 'loading'} onClick={() => void load()}>{lookup.kind === 'loading' ? t('clone.list.loading') : t('clone.list.load')}</button>
-              <span className="muted small">{t('clone.list.hint')}</span>
-            </div>
-            {lookup.kind === 'failed' && <small className="bad" role="alert" data-testid="clone-list-error">{t('clone.list.failed', { reason: lookup.reason })}</small>}
-            {lookup.kind === 'ready' && (
-              <>
-                <input type="search" data-testid="clone-filter" aria-label={t('clone.list.filter')} placeholder={t('clone.list.filter')} value={filter} autoComplete="off" onChange={(e: { target: { value: string } }) => setFilter(e.target.value)} />
-                {repos.length === 0 && <small className="muted" data-testid="clone-list-empty">{t('clone.list.empty')}</small>}
-                <ul className="folder-list" data-testid="clone-list">
-                  {repos.slice(0, SHOWN).map((r) => (
-                    <li key={r.name} className="folder-row" data-testid="clone-repo">
-                      <span className="mono" title={r.description}>{r.name}{r.private ? ` ${t('clone.list.private')}` : ''}</span>
-                      <button type="button" className="btn" disabled={running} aria-label={t('clone.list.pick.aria', { name: r.name })} onClick={() => { setUrl(r.name); setPhase({ kind: 'idle' }) }}>{t('clone.list.pick')}</button>
+          <div className="clone-or"><span>{t('clone.list.or')}</span><button type="button" className="btn ghost small" data-testid="clone-load" disabled={running || account === '' || lookup.kind === 'loading'} onClick={() => void load()}>{lookup.kind === 'loading' ? t('clone.list.loading') : t('clone.list.refresh')}</button></div>
+          {lookup.kind === 'failed' && <small className="bad" role="alert" data-testid="clone-list-error">{t('clone.list.failed', { reason: lookup.reason })}</small>}
+          {lookup.kind === 'ready' && (
+            <div className="clone-cards">
+              <div className="field"><input type="search" data-testid="clone-filter" aria-label={t('clone.list.filter')} placeholder={t('clone.list.filter')} value={filter} autoComplete="off" onChange={(e: { target: { value: string } }) => setFilter(e.target.value)} /></div>
+              {repos.length === 0 && <small className="muted" data-testid="clone-list-empty">{t('clone.list.empty')}</small>}
+              <ul className="clone-list" data-testid="clone-list">
+                {repos.slice(0, SHOWN).map((r) => {
+                  const pill = repoPill(r, state)
+                  const a = r.updated ? ago(r.updated, Date.now()) : null
+                  const when = a === null ? r.description : a.key === 'now' ? t('ws.ago.now') : a.key === 'date' ? r.updated.slice(0, 10) : tn(`ws.ago.${a.key}`, a.n)
+                  return (
+                    <li key={r.name}>
+                      <button type="button" className={isPicked(r, url) ? 'clone-card on' : 'clone-card'} data-testid="clone-repo" data-pill={pill} aria-pressed={isPicked(r, url)} disabled={running} title={r.description} aria-label={t('clone.list.pick.aria', { name: r.name })}
+                        onClick={() => { setUrl(r.name); setPhase({ kind: 'idle' }) }}>
+                        <span className="clone-card-t"><b>{r.name}</b><span className="muted small">{pill === 'disk' ? t('clone.list.cloned') : t('clone.list.updated', { when })}</span></span>
+                        <span className={`pill small ${pill === 'disk' ? 'ok' : pill === 'private' ? 'warn' : 'info'}`}>{t(`clone.pill.${pill}`)}</span>
+                      </button>
                     </li>
-                  ))}
-                </ul>
-                {repos.length > SHOWN && <small className="muted">{t('clone.list.more', { n: repos.length - SHOWN })}</small>}
-              </>
-            )}
-          </div>
+                  )
+                })}
+              </ul>
+              {repos.length > SHOWN && <small className="muted">{t('clone.list.more', { n: repos.length - SHOWN })}</small>}
+            </div>
+          )}
 
           <label className="field">
             <span>{t('clone.account')}</span>
             <select data-testid="clone-account" value={account} disabled={running} onChange={(e: { target: { value: string } }) => { setAccount(e.target.value); setTouched(true) }}>
               {state.accounts.map((a) => <option key={a.id} value={a.id}>{`${accountName(a)} (${a.username})`}</option>)}
             </select>
-            <small className="muted" data-testid="clone-account-why">{why || t('clone.account.hint')}</small>
+            <small className="clone-note" data-testid="clone-account-why"><i className="dot" style={{ background: state.accounts.find((a) => a.id === account)?.color || 'var(--primary)' }} aria-hidden="true" />{why || t('clone.account.hint')}</small>
           </label>
           <label className="field">
             <span>{t('clone.protocol')}</span>

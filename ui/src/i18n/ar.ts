@@ -1156,4 +1156,11 @@ export const ar: Partial<Record<TextKey | Two, string>> = {
   'add.ready.noSsh': 'لا يوجد مفتاح SSH بعد. اختياري. يمكنك إنشاء واحد لاحقًا في الحسابات.',
   'add.finish': 'إنهاء',
   'add.scan': 'ابحث عن المشاريع في المجلدات',
+  'clone.list.or': 'أو اختر واحدًا من حساباتك',
+  'clone.list.refresh': 'تحديث',
+  'clone.list.cloned': 'تم استنساخه سابقًا',
+  'clone.list.updated': 'حُدِّث {when}',
+  'clone.pill.private': 'خاص',
+  'clone.pill.public': 'عام',
+  'clone.pill.disk': 'على القرص',
 }
