@@ -59,6 +59,8 @@ type Config struct {
 	// Editor is what the Open in editor button starts: "" or "code" (VS Code), "cursor" or "custom" (the program in EditorPath).
 	Editor     string `json:"editor,omitempty"`
 	EditorPath string `json:"editorPath,omitempty"`
+	// GitExe is a git.exe the person chose when Git was not found on the PATH. Empty means: use the PATH.
+	GitExe string `json:"gitExe,omitempty"`
 	// UpdateAuto is nil until chosen, which means on: the window checks for updates by itself once a day.
 	UpdateAuto *bool `json:"updateAuto,omitempty"`
 }

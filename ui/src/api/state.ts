@@ -37,6 +37,9 @@ export type AppState = {
   /** Which editor the Open in editor button starts: code, cursor or custom. */
   editor: string
   editorPath: string
+  /** False when no Git program can be started: the window then shows the card "Git was not found". */
+  gitFound: boolean
+  gitExe: string
   /** The window checks for updates by itself once a day. */
   updateAuto: boolean
   cmderPath: string
@@ -82,6 +85,8 @@ export function parseState(raw: unknown): AppState {
     terminal: str(r.terminal),
     editor: ['cursor', 'custom'].includes(str(r.editor)) ? str(r.editor) : 'code',
     editorPath: str(r.editorPath),
+    gitFound: r.gitFound !== false,
+    gitExe: str(r.gitExe),
     updateAuto: r.updateAuto !== false,
     cmderPath: str(r.cmderPath),
     version: str(r.version),
