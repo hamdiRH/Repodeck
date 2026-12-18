@@ -1160,6 +1160,18 @@ export const en = {
   'scan.sofar': 'So far: {found} Git folders found, {fresh} not in Repodeck yet.',
   'scan.stop': 'Stop',
   'scan.stopped': 'Stopped early. What was found until then is kept.',
+  'state.kind.blocking': 'Error · blocking',
+  'state.kind.auth': 'Error · sign-in',
+  'state.git.title': 'Git was not found',
+  'state.git.body': 'Repodeck needs Git to work. It looked in your PATH and in the usual install folders.',
+  'state.git.choose': 'Choose git.exe',
+  'state.git.choose.aria': 'Choose the git.exe program',
+  'state.git.download': 'Download Git',
+  'state.details': 'Show details',
+  'state.git.details': 'Repodeck started "git --version" and Windows said it cannot find that program. After you install Git, or choose git.exe, this card goes away by itself.',
+  'state.wrong.title': 'GitHub refused access: wrong account',
+  'state.wrong.body': '{repo} belongs to {owner}, but this folder uses {current}.',
+  'state.wrong.switch': 'Switch to {account} and retry',
 } as const
 
 export type TextKey = keyof typeof en

@@ -70,6 +70,7 @@ type request struct {
 	CmderPath string     `json:"cmderPath"`
 	Editor    string     `json:"editor"`     // editor-choice: code, cursor or custom
 	EditorExe string     `json:"editorPath"` // editor-choice: the program for custom
+	Exe       string     `json:"exe"`        // git-exe: the git.exe the person chose (empty clears it)
 	Tab       string     `json:"tab"`
 	Paths     []string   `json:"paths"`
 	Rule      Rule       `json:"rule"`
@@ -117,7 +118,7 @@ func state(c Config) map[string]any {
 	}
 	return map[string]any{"profiles": c.Profiles, "folders": c.Folders, "repos": repos, "default": def, "warning": warn, "theme": c.Theme,
 		"view": c.View, "terminal": c.Terminal, "cmderPath": c.CmderPath, "removed": len(c.Removed),
-		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "opened": openedOf(c), "tags": tags, "collections": cols, "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "scanDepth": scanDepthOr(0, c.ScanDepth), "lang": c.Lang, "welcome": c.Welcome, "trayKeep": keepTray(c), "editor": editorKind(c), "editorPath": c.EditorPath, "updateAuto": c.UpdateAuto == nil || *c.UpdateAuto, "tray": trayActive.Load(), "version": version, "buildId": buildID(), "channel": channel}
+		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "opened": openedOf(c), "tags": tags, "collections": cols, "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "scanDepth": scanDepthOr(0, c.ScanDepth), "lang": c.Lang, "welcome": c.Welcome, "trayKeep": keepTray(c), "editor": editorKind(c), "editorPath": c.EditorPath, "gitFound": gitFound(), "gitExe": c.GitExe, "updateAuto": c.UpdateAuto == nil || *c.UpdateAuto, "tray": trayActive.Load(), "version": version, "buildId": buildID(), "channel": channel}
 }
 
 func find(c Config, id string) (Profile, error) {
@@ -136,6 +137,7 @@ func action(name string, q request) (map[string]any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("cannot read %s: %w", configPath(), err)
 	}
+	applyGitExe(c.GitExe)
 	msg, extra := "", map[string]any{}
 	known := func() error {
 		if !slices.Contains(c.Repos, q.Path) {
@@ -236,6 +238,14 @@ func action(name string, q request) (map[string]any, error) {
 		}
 		c.Editor, c.EditorPath = kind, path
 		msg = "Editor choice saved"
+	case "git-exe":
+		exe, err := checkGitExe(q.Exe)
+		if err != nil {
+			return nil, err
+		}
+		c.GitExe = exe
+		applyGitExe(exe)
+		msg = "Git choice saved"
 	case "update-auto":
 		on := q.All
 		c.UpdateAuto = &on

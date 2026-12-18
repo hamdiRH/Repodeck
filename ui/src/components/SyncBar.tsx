@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import { ProblemDetails } from './ProblemDetails'
 import { Ico } from './Ico'
+import { StateCard } from './StateCard'
 import { fixPlan, pushLabel, syncBlocker, type SyncKind } from '../sync'
 import type { useSync } from '../useSync'
 import type { WorkView } from '../workspace'
@@ -21,12 +22,25 @@ export function SyncButtons({ view, sync }: { view: WorkView | null; sync: Sync 
 }
 
 /** The result of the last Fetch, Pull or Push, the choice after a diverged pull, and buttons for the fixes the engine suggests. */
-export function SyncNotice({ view, sync }: { view: WorkView | null; sync: Sync }) {
+export type WrongAccount = { repo: string; owner: string; current: string; target: string; onSwitch: () => void }
+
+export function SyncNotice({ view, sync, wrong }: { view: WorkView | null; sync: Sync; wrong?: WrongAccount | null }) {
   const s = sync.status
   const reasons = (['pull', 'push'] as const).map((k) => syncBlocker(k, view)).filter((x, i, a) => x !== '' && x !== 'sync.block.nothing' && a.indexOf(x) === i)
   return (
     <>
-      {s && (
+      {s && wrong && s.problem && (
+        <StateCard testid="wrong-account" tone="bad" kind={t('state.kind.auth')} title={t('state.wrong.title')} text={t('state.wrong.body', { repo: wrong.repo, owner: wrong.owner, current: wrong.current })}
+          actions={(
+            <>
+              <button type="button" className="btn-primary" data-testid="wrong-switch" disabled={sync.busy !== ''} onClick={wrong.onSwitch}>{t('state.wrong.switch', { account: wrong.target })}</button>
+              <button type="button" className="btn ghost small" data-testid="wrong-dismiss" onClick={sync.clear}>{t('sync.dismiss')}</button>
+            </>
+          )}>
+          <ProblemDetails details={s.problem.details} title={s.problem.title} />
+        </StateCard>
+      )}
+      {s && !(wrong && s.problem) && (
         <div className="card ws-sync" role={s.tone === 'bad' ? 'alert' : 'status'} data-testid="sync-status" data-tone={s.tone}>
           {s.text && <p className={s.tone} data-testid="sync-message">{s.text}</p>}
           {s.problem && (

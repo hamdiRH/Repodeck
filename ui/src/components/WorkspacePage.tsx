@@ -14,7 +14,8 @@ import { PageHead } from './Page'
 import { TopBar } from './TopBar'
 import { Ico } from './Ico'
 import type { TopCommand } from '../topbar'
-import { SyncButtons, SyncNotice } from './SyncBar'
+import { SyncButtons, SyncNotice, type WrongAccount } from './SyncBar'
+import { accountName, betterAccount, effectiveAccountId } from '../clone'
 import { ToolButtons } from './ToolButtons'
 import { ConflictsScreen } from './ConflictsScreen'
 import { isConflictOp } from '../conflicts'
@@ -59,6 +60,13 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
   const pulls = usePulls(project ? project.path : '', !!current, current ? `${current.branch}|${current.head}` : '', ask)
   const [pullsFocus, setPullsFocus] = useState(0)
   const sync = useSync(project ? project.path : '', current, ask, () => void refresh())
+  // board States, "wrong account": GitHub refused access and another account is the owner of this repository
+  const better = project && state && sync.status?.problem?.fixes.some((f) => f.id === 'signin') ? betterAccount(project, state) : null
+  const wrong: WrongAccount | null = project && state && better ? {
+    repo: project.github, owner: project.github.split('/')[0] ?? '', target: accountName(better),
+    current: accountName(state.accounts.find((a) => a.id === effectiveAccountId(project, state)) ?? better),
+    onSwitch: () => { const retry = sync.status?.retry ?? 'push'; void ask('assign', { path: project.path, id: better.id }).then(() => refresh()).then(() => sync.run(retry)).catch((e: unknown) => setNotice({ tone: 'bad', text: e instanceof Error ? e.message : String(e), problem: null })) },
+  } : null
 
   const openLink = useCallback((url: string) => { if (project) void ask('open', { path: project.path, app: 'link', url }).catch(() => undefined) }, [project, ask])
   return (
@@ -76,7 +84,7 @@ export function WorkspacePage({ item, connected, state, ask, hash }: Props) {
       {state && !project && <Picker state={state} missing={path !== ''} />}
       {state && project && (
         <>
-          <SyncNotice view={current} sync={sync} />
+          <SyncNotice view={current} sync={sync} wrong={wrong} />
           <NoticeCard notice={notice} onClose={() => setNotice(null)} />
           {error && <p className="bad" role="alert" data-testid="ws-error">{t('ws.error', { reason: error })}</p>}
           {loaded?.kind === 'problem' && (
