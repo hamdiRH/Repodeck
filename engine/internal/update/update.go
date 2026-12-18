@@ -174,10 +174,11 @@ func Newer(candidate, current string) (bool, error) {
 
 // Config says where updates come from. The app fills it in; tests give their own server.
 type Config struct {
-	URL         string            // address of update.json
-	Pub         ed25519.PublicKey // the update key built into the app
-	AssetPrefix string            // every file address must start with this, e.g. https://github.com/OWNER/REPO/releases/download/
-	Client      *http.Client      // nil = a safe default (https only, GitHub hosts only)
+	URL         string                  // address of update.json
+	Pub         ed25519.PublicKey       // the update key built into the app
+	AssetPrefix string                  // every file address must start with this, e.g. https://github.com/OWNER/REPO/releases/download/
+	Client      *http.Client            // nil = a safe default (https only, GitHub hosts only)
+	OnProgress  func(done, total int64) // optional: called while a file downloads, so the window can show a bar
 }
 
 type Result struct {
@@ -330,7 +331,7 @@ func (c Config) Download(ctx context.Context, current, kind, dir string) (string
 		return "", r, fmt.Errorf("cannot write %s: %w", part, err)
 	}
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(body, r.Asset.Size+1))
+	n, err := io.Copy(io.MultiWriter(f, h, &countWriter{total: r.Asset.Size, on: c.OnProgress}), io.LimitReader(body, r.Asset.Size+1))
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -348,6 +349,21 @@ func (c Config) Download(ctx context.Context, current, kind, dir string) (string
 	}
 	removeOthers(dir, filepath.Base(final))
 	return final, r, nil
+}
+
+// countWriter tells the caller how many bytes have arrived (at most about twenty times for a file, not for every chunk).
+type countWriter struct {
+	done, total, last int64
+	on                func(done, total int64)
+}
+
+func (w *countWriter) Write(p []byte) (int, error) {
+	w.done += int64(len(p))
+	if w.on != nil && (w.done == w.total || w.done-w.last >= w.total/20) {
+		w.last = w.done
+		w.on(w.done, w.total)
+	}
+	return len(p), nil
 }
 
 func fileMatches(path string, a *Asset) (bool, error) {

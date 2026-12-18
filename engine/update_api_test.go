@@ -159,3 +159,10 @@ func TestPublicKeyFileIsEmptyOrAValidKey(t *testing.T) {
 		t.Fatalf("engine/update-pubkey.txt must be empty or a valid public key: %v", err)
 	}
 }
+
+func TestUpdateProgressStartsEmptyAndIsReadWithoutTheLock(t *testing.T) {
+	p := updateProgress()
+	if p["active"] != false || p["done"] != int64(0) || p["total"] != int64(0) {
+		t.Fatalf("progress %v", p)
+	}
+}

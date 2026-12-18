@@ -63,12 +63,13 @@ export class Engine {
   constructor(readonly conn: EngineConn, private readonly fetcher: typeof fetch = (...a) => fetch(...a)) {}
 
   /** POST /api/<name> with the token, the way the engine expects. */
-  async call<T = Record<string, unknown>>(name: string, body: Record<string, unknown> = {}): Promise<T> {
+  async call<T = Record<string, unknown>>(name: string, body: Record<string, unknown> = {}, signal?: AbortSignal): Promise<T> {
     if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new Error(`bad action name: ${name}`)
     const res = await this.fetcher(`${this.conn.baseUrl}/api/${name}`, {
       method: 'POST',
       headers: { 'X-Token': this.conn.token, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
     })
     const data = (await res.json().catch(() => ({}))) as { error?: string }
     if (!res.ok) throw new EngineError(data.error ?? t('error.engineStatus', { status: res.status }), res.status)
