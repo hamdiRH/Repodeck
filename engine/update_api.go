@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"errors"
 	"path/filepath"
+	"sync/atomic"
 
 	"ghm/internal/update"
 )
@@ -38,6 +39,16 @@ func updateKind(k string) (string, error) {
 		return k, nil
 	}
 	return "", errors.New(`kind must be "setup" or "portable"`)
+}
+
+// How far the running download is. Read by update-progress, which does not take the lock.
+var updateProg struct {
+	active      atomic.Bool
+	done, total atomic.Int64
+}
+
+func updateProgress() map[string]any {
+	return map[string]any{"active": updateProg.active.Load(), "done": updateProg.done.Load(), "total": updateProg.total.Load()}
 }
 
 // updateCheck answers "is there a newer version?". Problems are reported as data, not as errors,
@@ -78,6 +89,11 @@ func updateDownload(ctx context.Context, q request) (map[string]any, error) {
 	if err != nil {
 		return nil, errors.New("updates are not switched on in this build yet")
 	}
+	cfg.OnProgress = func(done, total int64) { updateProg.done.Store(done); updateProg.total.Store(total) }
+	updateProg.done.Store(0)
+	updateProg.total.Store(0)
+	updateProg.active.Store(true)
+	defer updateProg.active.Store(false)
 	path, r, err := cfg.Download(ctx, version, kind, updateDir())
 	if err != nil {
 		return nil, err

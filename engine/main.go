@@ -753,6 +753,8 @@ func handler(host, token string, quit func()) http.Handler {
 				res = map[string]any{}
 			case "scan-progress":
 				res = scanProgress() // does not take the lock: it is read while a scan runs
+			case "update-progress":
+				res = updateProgress() // does not take the lock: it is read while the file downloads
 			case "scan-stop":
 				res = scanStop() // does not take the lock either: it ends the scan that holds it
 			case "browse":

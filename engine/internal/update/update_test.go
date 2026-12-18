@@ -301,3 +301,16 @@ func TestDefaultClientOnlyFollowsGitHubHttps(t *testing.T) {
 		}
 	}
 }
+
+func TestDownloadReportsProgressUpToTheWholeFile(t *testing.T) {
+	f := newFixture(t, nil)
+	var last, total int64
+	calls := 0
+	f.cfg.OnProgress = func(done, tot int64) { calls++; last, total = done, tot }
+	if _, _, err := f.cfg.Download(context.Background(), "0.2.0", KindSetup, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if calls == 0 || last != int64(len(f.body)) || total != int64(len(f.body)) {
+		t.Fatalf("calls %d last %d total %d, want the whole file %d", calls, last, total, len(f.body))
+	}
+}
