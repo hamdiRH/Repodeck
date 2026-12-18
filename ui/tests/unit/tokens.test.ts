@@ -47,3 +47,14 @@ test('text colours keep contrast 4.5:1 on bg and surface in both themes', () => 
     }
   }
 })
+
+test('status pills (colour on its own 10 percent tint) keep 4.5:1 on the surface, the second surface and the page in both themes', () => {
+  const over = (fg: string, bg: string, a: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(fg.slice(i, i + 2), 16) * a + parseInt(bg.slice(i, i + 2), 16) * (1 - a)).toString(16).padStart(2, '0')).join('')
+  for (const theme of ['dark', 'light'] as const) {
+    const t = { ...tokens.dark, ...tokens[theme] }
+    const alpha = theme === 'light' ? 0.1 : 0.12
+    for (const k of ['success', 'warning', 'danger', 'info'] as const) for (const base of [t.surface, t.surface2, t.bg]) {
+      assert.ok(ratio(t[k], over(t[k], base, alpha)) >= 4.5, `${theme}: ${k} ${t[k]} on its tint over ${base} = ${ratio(t[k], over(t[k], base, alpha)).toFixed(2)}`)
+    }
+  }
+})

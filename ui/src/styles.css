@@ -607,7 +607,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); }
 .account-n { flex: none; min-width: 80px; text-align: center; }
 .card.account .account-side { justify-content: center; padding-inline-end: 16px; }
 .add-another { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 16px; border: 1px dashed var(--border); border-radius: var(--radius-3); background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.add-another strong { color: var(--primary); }
+.add-another strong { color: var(--link); }
 .add-another:hover { background: var(--surface-2); }
 .apanel { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 0; min-width: 0; }
 .apanel-head { display: flex; align-items: center; gap: 12px; }

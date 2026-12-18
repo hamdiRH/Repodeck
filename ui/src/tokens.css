@@ -68,15 +68,15 @@
   --primary-hover: #4B31C4;
   --primary-pressed: #3E27A8;
   --cyan: #0E9FBF;
-  --success: #0A7A55;
-  --warning: #9A5B00;
-  --danger: #C8304F;
+  --success: #08704D;
+  --warning: #8A5000;
+  --danger: #B5233F;
   --danger-solid: #C8304F;
-  --info: #2A64D6;
+  --info: #2253BC;
   --sidebar: #EFEBFB;
   --hover: #E3DCF8;
-  --success-bg: #0A7A551A;
-  --warning-bg: #9A5B001A;
-  --info-bg: #2A64D61A;
-  --danger-bg: #C8304F1A;
+  --success-bg: #08704D1A;
+  --warning-bg: #8A50001A;
+  --info-bg: #2253BC1A;
+  --danger-bg: #B5233F1A;
 }
