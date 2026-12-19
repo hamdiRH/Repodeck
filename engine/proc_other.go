@@ -33,6 +33,11 @@ func openTerminal(kind, cmderPath, user, token, dir string) error {
 	return nil
 }
 
+func openEditor(kind, exePath, target string) error {
+	fmt.Println("editor:", kind, exePath, target)
+	return nil
+}
+
 func openApp(app, target string) error {
 	fmt.Println("open:", app, target)
 	return nil

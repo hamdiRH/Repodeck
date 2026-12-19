@@ -56,3 +56,31 @@ export function parseBranchAnswer(raw: unknown): BranchAnswer {
   const message = typeof r.message === 'string' ? r.message : ''
   return { kind: 'ok', message, conflicts: message.startsWith('Conflicts found') }
 }
+
+export type TreeNode =
+  | { kind: 'folder'; name: string; key: string; count: number; children: TreeNode[] }
+  | { kind: 'ref'; ref: Ref; label: string }
+
+/** Branch names with slashes become folders: docs/a and docs/b sit under docs. Folders come first, then branches, each in name order. */
+export function branchTree(refs: Ref[]): TreeNode[] {
+  const root: TreeNode[] = []
+  for (const ref of [...refs].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.name.localeCompare(b.name))) {
+    const parts = ref.name.split('/')
+    let level = root
+    let key = ''
+    for (const part of parts.slice(0, -1)) {
+      key = key === '' ? part : `${key}/${part}`
+      let folder = level.find((n): n is Extract<TreeNode, { kind: 'folder' }> => n.kind === 'folder' && n.name === part)
+      if (!folder) { folder = { kind: 'folder', name: part, key, count: 0, children: [] }; level.push(folder) }
+      folder.count++
+      level = folder.children
+    }
+    level.push({ kind: 'ref', ref, label: parts[parts.length - 1] ?? ref.name })
+  }
+  const order = (nodes: TreeNode[]) => {
+    nodes.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'folder' ? -1 : 1))
+    for (const n of nodes) if (n.kind === 'folder') order(n.children)
+  }
+  order(root)
+  return root
+}

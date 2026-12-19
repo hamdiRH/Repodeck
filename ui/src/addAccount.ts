@@ -3,8 +3,8 @@ import type { TextKey } from './i18n'
 /** The four ways to sign in (step 1 of the Add account dialog). */
 export type Method = 'browser' | 'gh' | 'ssh-new' | 'ssh-existing'
 export const METHODS: { id: Method; title: TextKey; body: TextKey }[] = [
-  { id: 'browser', title: 'add.method.browser', body: 'add.method.browser.body' },
   { id: 'gh', title: 'add.method.gh', body: 'add.method.gh.body' },
+  { id: 'browser', title: 'add.method.browser', body: 'add.method.browser.body' },
   { id: 'ssh-new', title: 'add.method.sshNew', body: 'add.method.sshNew.body' },
   { id: 'ssh-existing', title: 'add.method.sshExisting', body: 'add.method.sshExisting.body' },
 ]
@@ -85,4 +85,26 @@ export function canLeaveStep3(d: Draft): boolean {
 export function saveBody(d: Draft): { profile: { label: string; username: string; name: string; email: string; sshKey: string; color: string } } {
   const username = d.username.trim()
   return { profile: { label: d.label.trim() || username, username, name: d.name.trim(), email: d.email.trim(), sshKey: usesSsh(d.method) ? d.sshKey.trim() : '', color: d.color } }
+}
+
+/** Which way to sign in Repodeck suggests: GitHub CLI when `gh` is installed (one click), otherwise the browser, which always works with Git Credential Manager. */
+export function recommendedMethod(ghInstalled: boolean): Method {
+  return ghInstalled ? 'gh' : 'browser'
+}
+
+/** The no-reply address of GitHub ends like this; the checkbox on step 3 is on exactly when the email is one. */
+export const isNoReply = (email: string): boolean => /@users\.noreply\.github\.com$/i.test(email.trim())
+
+export const STEP_TITLES: Record<1 | 2 | 3 | 4, TextKey> = { 1: 'add.stepTitle.1', 2: 'add.stepTitle.2', 3: 'add.stepTitle.3', 4: 'add.stepTitle.4' }
+
+/** The lines of the "ready" screen after saving. `ok` lines get a tick, the others a mark. */
+export type ReadyLine = { key: TextKey; ok: boolean }
+export function readyLines(d: Draft): ReadyLine[] {
+  const lines: ReadyLine[] = [
+    { key: d.method === 'gh' ? 'add.ready.gh' : d.method === 'browser' ? 'add.ready.browser' : 'add.ready.ssh', ok: true },
+    { key: 'add.ready.identity', ok: true },
+  ]
+  if (d.makeDefault) lines.push({ key: 'add.ready.default', ok: true })
+  if (!usesSsh(d.method)) lines.push({ key: 'add.ready.noSsh', ok: false })
+  return lines
 }

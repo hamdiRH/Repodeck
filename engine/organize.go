@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -128,6 +129,7 @@ func deleteCollection(c *Config, id string) error {
 // forgetProject drops a removed project from tags, collections and favourites, so nothing points at a project that is gone.
 func forgetProject(c *Config, path string) {
 	delete(c.Tags, path)
+	delete(c.Opened, path)
 	c.Favorites = slices.DeleteFunc(c.Favorites, func(p string) bool { return p == path })
 	for i := range c.Collections {
 		c.Collections[i].Paths = slices.DeleteFunc(c.Collections[i].Paths, func(p string) bool { return p == path })
@@ -158,6 +160,10 @@ func moveProject(c *Config, from, to string) error {
 		delete(c.Tags, from)
 		c.Tags[to] = tags
 	}
+	if at, ok := c.Opened[from]; ok {
+		delete(c.Opened, from)
+		c.Opened[to] = at
+	}
 	for i, p := range c.Favorites {
 		if p == from {
 			c.Favorites[i] = to
@@ -184,4 +190,31 @@ func organizeState(c Config) (map[string][]string, []Collection) {
 		cols[i] = Collection{ID: o.ID, Name: o.Name, Paths: append([]string{}, o.Paths...)}
 	}
 	return tags, cols
+}
+
+// opening is how the engine reads the clock for "last opened"; tests replace it.
+var opening = func() int64 { return time.Now().Unix() }
+
+// markOpened remembers that a project was opened now. Opening it again within a minute changes nothing, so a busy
+// workspace does not rewrite the settings file all the time.
+func markOpened(c *Config, path string) {
+	now := opening()
+	if at, ok := c.Opened[path]; ok && now-at < 60 {
+		return
+	}
+	if c.Opened == nil {
+		c.Opened = map[string]int64{}
+	}
+	c.Opened[path] = now
+}
+
+// openedOf gives the last-opened times of the projects that are still in the list.
+func openedOf(c Config) map[string]int64 {
+	out := map[string]int64{}
+	for _, p := range c.Repos {
+		if at, ok := c.Opened[p]; ok {
+			out[p] = at
+		}
+	}
+	return out
 }

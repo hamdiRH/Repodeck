@@ -68,6 +68,9 @@ type request struct {
 	View      string     `json:"view"`
 	Terminal  string     `json:"terminal"`
 	CmderPath string     `json:"cmderPath"`
+	Editor    string     `json:"editor"`     // editor-choice: code, cursor or custom
+	EditorExe string     `json:"editorPath"` // editor-choice: the program for custom
+	Exe       string     `json:"exe"`        // git-exe: the git.exe the person chose (empty clears it)
 	Tab       string     `json:"tab"`
 	Paths     []string   `json:"paths"`
 	Rule      Rule       `json:"rule"`
@@ -115,7 +118,7 @@ func state(c Config) map[string]any {
 	}
 	return map[string]any{"profiles": c.Profiles, "folders": c.Folders, "repos": repos, "default": def, "warning": warn, "theme": c.Theme,
 		"view": c.View, "terminal": c.Terminal, "cmderPath": c.CmderPath, "removed": len(c.Removed),
-		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "tags": tags, "collections": cols, "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "scanDepth": scanDepthOr(0, c.ScanDepth), "lang": c.Lang, "welcome": c.Welcome, "trayKeep": keepTray(c), "tray": trayActive.Load(), "version": version, "buildId": buildID(), "channel": channel}
+		"rules": append([]Rule{}, c.Rules...), "favorites": append([]string{}, c.Favorites...), "opened": openedOf(c), "tags": tags, "collections": cols, "autostart": autostartOn(), "tab": c.Tab, "cloneDir": c.CloneDir, "scanDepth": scanDepthOr(0, c.ScanDepth), "lang": c.Lang, "welcome": c.Welcome, "trayKeep": keepTray(c), "editor": editorKind(c), "editorPath": c.EditorPath, "gitFound": gitFound(), "gitExe": c.GitExe, "updateAuto": c.UpdateAuto == nil || *c.UpdateAuto, "tray": trayActive.Load(), "version": version, "buildId": buildID(), "channel": channel}
 }
 
 func find(c Config, id string) (Profile, error) {
@@ -134,6 +137,7 @@ func action(name string, q request) (map[string]any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("cannot read %s: %w", configPath(), err)
 	}
+	applyGitExe(c.GitExe)
 	msg, extra := "", map[string]any{}
 	known := func() error {
 		if !slices.Contains(c.Repos, q.Path) {
@@ -227,6 +231,29 @@ func action(name string, q request) (map[string]any, error) {
 		}
 		c.Terminal, c.CmderPath = q.Terminal, path
 		msg = "Terminal choice saved"
+	case "editor-choice":
+		kind, path, err := checkEditor(q.Editor, q.EditorExe)
+		if err != nil {
+			return nil, err
+		}
+		c.Editor, c.EditorPath = kind, path
+		msg = "Editor choice saved"
+	case "git-exe":
+		exe, err := checkGitExe(q.Exe)
+		if err != nil {
+			return nil, err
+		}
+		c.GitExe = exe
+		applyGitExe(exe)
+		msg = "Git choice saved"
+	case "update-auto":
+		on := q.All
+		c.UpdateAuto = &on
+	case "project-opened":
+		if err := known(); err != nil {
+			return nil, err
+		}
+		markOpened(&c, q.Path)
 	case "favorite":
 		if err := known(); err != nil {
 			return nil, err
@@ -374,7 +401,13 @@ func action(name string, q request) (map[string]any, error) {
 		}
 		c.ScanDepth = scanDepthOr(q.Depth, c.ScanDepth)
 		known := c.Repos
+		progress.mu.Lock()
+		progress.known = slices.Clone(known)
+		progress.mu.Unlock()
 		c.Repos = merge(known, scan(folders, c.ScanDepth), c.Removed)
+		if progress.stop.Load() {
+			extra["stopped"] = true
+		}
 		added := slices.DeleteFunc(slices.Clone(c.Repos), func(p string) bool { return hasPath(known, p) })
 		done, failed := assignMany(c, matches(c, added))
 		if len(failed) > 0 {
@@ -456,7 +489,9 @@ func slow(name string, q request) (map[string]any, error) {
 		}
 		target := q.Path
 		switch q.App {
-		case "code", "explorer":
+		case "code":
+			return map[string]any{}, openEditor(editorKind(c), c.EditorPath, target)
+		case "explorer":
 		case "pr":
 			link, err := pullRequestURL(q.Path)
 			if err != nil {
@@ -718,6 +753,10 @@ func handler(host, token string, quit func()) http.Handler {
 				res = map[string]any{}
 			case "scan-progress":
 				res = scanProgress() // does not take the lock: it is read while a scan runs
+			case "update-progress":
+				res = updateProgress() // does not take the lock: it is read while the file downloads
+			case "scan-stop":
+				res = scanStop() // does not take the lock either: it ends the scan that holds it
 			case "browse":
 				res, err = browse(q.Path, q.Files) // read only, no lock
 			case "update-check":

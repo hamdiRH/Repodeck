@@ -30,7 +30,7 @@ export function suggestAccount(s: AppState, owner: string): Suggestion {
   return { id: s.accounts[0]?.id ?? '', reason: s.accounts.length ? 'default' : 'none' }
 }
 
-export type RemoteRepo = { name: string; private: boolean; description: string }
+export type RemoteRepo = { name: string; private: boolean; description: string; updated: string }
 
 export function parseRepoList(raw: unknown): RemoteRepo[] {
   const list = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).repos : null
@@ -40,7 +40,7 @@ export function parseRepoList(raw: unknown): RemoteRepo[] {
     if (!r || typeof r !== 'object') continue
     const o = r as Record<string, unknown>
     if (typeof o.name !== 'string' || parseRepoInput(o.name) === null) continue
-    out.push({ name: o.name, private: o.private === true, description: typeof o.description === 'string' ? o.description : '' })
+    out.push({ name: o.name, private: o.private === true, description: typeof o.description === 'string' ? o.description : '', updated: typeof o.updated === 'string' ? o.updated : '' })
   }
   return out
 }
@@ -66,3 +66,16 @@ export function betterAccount(p: Project, s: AppState): Account | null {
 
 export const accountName = (a: Account): string => a.label || a.username
 export const isAbsolute = (p: string): boolean => /^(?:[A-Za-z]:[\\/]|\\\\|\/)/.test(p.trim())
+
+/** What the card of a repository shows as its pill: cloned already (a project with that GitHub name exists), private or public. */
+export type RepoPill = 'disk' | 'private' | 'public'
+export function repoPill(r: RemoteRepo, s: AppState): RepoPill {
+  if (s.projects.some((p) => p.github.toLowerCase() === r.name.toLowerCase())) return 'disk'
+  return r.private ? 'private' : 'public'
+}
+
+/** Is this card the one in the address field? (case does not matter, like GitHub) */
+export function isPicked(r: RemoteRepo, input: string): boolean {
+  const ref = parseRepoInput(input)
+  return ref !== null && ref.path.toLowerCase() === r.name.toLowerCase()
+}

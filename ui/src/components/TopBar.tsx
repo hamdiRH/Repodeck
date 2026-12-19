@@ -53,7 +53,7 @@ function ProjectPicker({ project, state }: { project: Project; state: AppState }
   const list = projectsFor(state.projects, filter)
   return (
     <TopMenu testid="top-project" label={t('top.project.aria', { name: project.name })}
-      button={<span className="top-label"><strong data-testid="ws-name">{project.name}</strong><span className="muted mono small top-path" data-testid="ws-path">{project.path}</span></span>}>
+      button={<span className="top-label"><span className="top-cap">{t('top.cap.repo')}</span><strong data-testid="ws-name">{project.name}</strong><span className="muted mono small top-path" data-testid="ws-path">{project.path}</span></span>}>
       {(close) => (
         <>
           <input className="ws-input" data-testid="top-project-filter" type="search" value={filter} placeholder={t('top.project.filter')} aria-label={t('top.project.filter')} autoComplete="off" autoFocus
@@ -89,7 +89,7 @@ function BranchPicker({ view, path, ask, onChanged, onNotice }: { view: WorkView
   }
   return (
     <TopMenu testid="top-branch-pick" label={t('top.branch.aria', { name: view.branch || t('ws.detached') })}
-      button={<span className="chip mono" data-testid="ws-branch">{view.branch || t('ws.detached')}</span>}>
+      button={<span className="top-label"><span className="top-cap">{t('top.cap.branch')}</span><strong className="mono" data-testid="ws-branch">{view.branch || t('ws.detached')}</strong></span>}>
       {(close) => (
         <>
           <input className="ws-input" data-testid="top-branch-filter" type="search" value={filter} placeholder={t('branch.filter')} aria-label={t('branch.filter')} autoComplete="off" autoFocus

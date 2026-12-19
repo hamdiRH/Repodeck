@@ -41,6 +41,7 @@ test('the check shows Git with version and place, gh missing but optional, the c
   const rows = checkRows(tools)
   assert.deepEqual(rows.map((r) => [r.id, r.found, r.optional]), [['git', true, false], ['gh', false, true], ['gcm', true, true]])
   assert.equal(rows[0]!.detail, '2.47.1 · C:\\Program Files\\Git\\cmd\\git.exe')
+  assert.equal(rows[2]!.detail, '') // the manager's own note ("manager") is never shown
   assert.equal(canContinueCheck(rows), true)
 })
 

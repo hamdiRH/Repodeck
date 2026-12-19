@@ -14,6 +14,7 @@ type RemoteRepo struct {
 	Name        string `json:"name"` // owner/repo
 	Private     bool   `json:"private"`
 	Description string `json:"description"`
+	Updated     string `json:"updated"` // when GitHub last saw a push or change (RFC 3339), empty if unknown
 }
 
 const (
@@ -57,6 +58,7 @@ func listRepos(user string) ([]RemoteRepo, error) {
 			FullName    string `json:"full_name"`
 			Private     bool   `json:"private"`
 			Description string `json:"description"`
+			UpdatedAt   string `json:"updated_at"`
 		}
 		switch {
 		case res.StatusCode == http.StatusUnauthorized:
@@ -75,7 +77,7 @@ func listRepos(user string) ([]RemoteRepo, error) {
 			if _, _, e := repoPath(r.FullName); e != nil {
 				continue // not a name we could clone
 			}
-			out = append(out, RemoteRepo{Name: r.FullName, Private: r.Private, Description: plain(r.Description, 200)})
+			out = append(out, RemoteRepo{Name: r.FullName, Private: r.Private, Description: plain(r.Description, 200), Updated: plain(r.UpdatedAt, 40)})
 		}
 		if len(rows) < repoPageSize {
 			break

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const TOKEN = 'e2e-token-0123456789'
+const pick = async (page: Page, name: string) => { await row(page, name).getByTestId('project-select').click() }
 const row = (page: Page, name: string) => page.getByTestId('project-row').filter({ has: page.getByTestId('project-name').getByText(name, { exact: true }) })
 
 // ---------- Part 1: status, filters and warnings drawn from answers given by the test (needs Git states that are hard to make) ----------
@@ -58,8 +59,10 @@ test.describe('list drawn from known answers', () => {
     await expect(row(page, 'ahead').getByTestId('project-status')).toHaveText('1 to push')
     await expect(row(page, 'gone').getByTestId('project-status')).toHaveText('Folder not found')
     await expect(row(page, 'broken').getByTestId('project-status')).toHaveText('Status unavailable')
-    await expect(row(page, 'clean').getByTestId('project-account')).toHaveText('Personal (default)')
-    await expect(row(page, 'ahead').getByTestId('project-account')).toHaveText('Work')
+    await pick(page, 'clean')
+    await expect(page.getByTestId('project-account')).toHaveText('Personal (default)')
+    await pick(page, 'ahead')
+    await expect(page.getByTestId('project-account')).toHaveText('Work')
     await expect(row(page, 'ahead').getByTestId('project-warnings')).toHaveText('1 warning')
     await expect(row(page, 'behind').getByTestId('project-tag')).toHaveText(['wip', 'client'])
     await expect(row(page, 'behind').getByTestId('project-collection')).toHaveText('Client')
@@ -93,15 +96,15 @@ test.describe('list drawn from known answers', () => {
     await expect(page.getByTestId('project-name')).toHaveText(['broken', 'gone'])
     await page.getByTestId('filters-clear').click()
     await expect(page.getByTestId('project-row')).toHaveCount(6)
-    await page.getByTestId('filter-favorites').check()
+    await page.getByTestId('filter-favorites').click()
     await expect(page.getByTestId('project-name')).toHaveText(['ahead'])
-    await page.getByTestId('filter-favorites').uncheck()
-    await page.getByTestId('filter-tag').selectOption('wip')
+    await page.getByTestId('filter-all').click()
+    await page.locator('[data-testid=tag-pick][data-tag=wip]').click()
     await expect(page.getByTestId('project-name')).toHaveText(['behind', 'dirty'])
-    await page.getByTestId('filter-collection').selectOption('c1')
+    await page.locator('[data-testid=collection-pick][data-id=c1]').click()
     await expect(page.getByTestId('project-name')).toHaveText(['behind'])
     await expect(page.getByTestId('collection-delete')).toBeVisible()
-    await page.getByTestId('filter-tag').selectOption('')
+    await page.locator('[data-testid=tag-pick][aria-pressed=true]').click()
     await expect(page.getByTestId('project-name')).toHaveText(['ahead', 'behind'])
   })
 
@@ -186,29 +189,31 @@ test.describe('with the real engine', () => {
     await expect(page.getByTestId('project-name').first()).toHaveText(names.other)
     const s = await state()
     expect(s.favorites.some((p) => p.endsWith(names.other))).toBe(true)
-    await page.getByTestId('filter-favorites').check()
+    await page.getByTestId('filter-favorites').click()
     await expect(page.getByTestId('project-name')).toHaveText([names.other])
-    await page.getByTestId('filter-favorites').uncheck()
+    await page.getByTestId('filter-all').click()
     await row(page, names.other).getByTestId('favorite').click()
     await expect(row(page, names.other).getByTestId('favorite')).toHaveAttribute('aria-pressed', 'false')
   })
 
   test('tags are saved, shown and used by the tag filter and the search', async ({ page }) => {
-    await row(page, names.clean).getByTestId('project-edit').click()
+    await pick(page, names.clean)
+    await page.getByTestId('project-edit').click()
     await page.getByTestId('edit-tags').fill('Work, client-' + tag)
     await page.getByTestId('edit-save').click()
     await expect(page.getByTestId('edit-dialog')).toHaveCount(0)
     await expect(row(page, names.clean).getByTestId('project-tag')).toHaveText(['Work', `client-${tag}`])
     expect(Object.values((await state()).tags).flat()).toContain(`client-${tag}`)
-    await page.getByTestId('filter-tag').selectOption('Work')
+    await page.locator('[data-testid=tag-pick][data-tag=Work]').click()
     await expect(page.getByTestId('project-name')).toHaveText([names.clean])
-    await page.getByTestId('filter-tag').selectOption('')
+    await page.locator('[data-testid=tag-pick][aria-pressed=true]').click()
     await page.getByTestId('projects-search').fill(`client-${tag}`)
     await expect(page.getByTestId('project-name')).toHaveText([names.clean])
   })
 
   test('a bad tag list cannot be saved', async ({ page }) => {
-    await row(page, names.clean).getByTestId('project-edit').click()
+    await pick(page, names.clean)
+    await page.getByTestId('project-edit').click()
     await page.getByTestId('edit-tags').fill('x'.repeat(25))
     await expect(page.getByTestId('edit-tags-hint')).toHaveText('A tag can have at most 24 characters.')
     await expect(page.getByTestId('edit-save')).toBeDisabled()
@@ -219,22 +224,25 @@ test.describe('with the real engine', () => {
 
   test('a new collection is made from the dialog, can take a second project, filters, and can be deleted', async ({ page }) => {
     const col = `Team ${tag}`
-    await row(page, names.clean).getByTestId('project-edit').click()
+    await pick(page, names.clean)
+    await page.getByTestId('project-edit').click()
     await expect(page.getByTestId('edit-tags')).toHaveValue(new RegExp('Work'))
     await page.getByTestId('edit-new-collection').fill(col)
     await page.getByTestId('edit-save').click()
     await expect(row(page, names.clean).getByTestId('project-collection')).toHaveText(col)
     // add a second project to the existing collection
-    await row(page, names.dirty).getByTestId('project-edit').click()
+    await pick(page, names.dirty)
+    await page.getByTestId('project-edit').click()
     await page.getByTestId('edit-collection').filter({ hasText: '' }).first().check()
     await page.getByTestId('edit-save').click()
     await expect(row(page, names.dirty).getByTestId('project-collection')).toHaveText(col)
     expect((await state()).collections.find((c) => c.name === col)!.paths).toHaveLength(2)
     // filter by it
-    await page.getByTestId('filter-collection').selectOption({ label: `${col} (2)` })
+    await page.getByTestId('collection-pick').filter({ hasText: col }).click()
     await expect(page.getByTestId('project-name')).toHaveText([names.clean, names.dirty].sort())
     // take one out again
-    await row(page, names.dirty).getByTestId('project-edit').click()
+    await pick(page, names.dirty)
+    await page.getByTestId('project-edit').click()
     await page.getByTestId('edit-collection').first().uncheck()
     await page.getByTestId('edit-save').click()
     await expect(page.getByTestId('project-name')).toHaveText([names.clean])
@@ -247,17 +255,19 @@ test.describe('with the real engine', () => {
     await page.getByTestId('confirm-ok').click()
     await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
     await expect.poll(async () => (await state()).collections.some((c) => c.name === col)).toBe(false)
-    await expect(page.getByTestId('filter-collection')).toHaveValue('')
+    await expect(page.getByTestId('collection-pick').filter({ hasText: col })).toHaveCount(0)
     await expect(page.getByTestId('project-row')).toHaveCount(3) // the projects are all still there
   })
 
   test('a duplicate collection name is refused with the reason', async ({ page }) => {
     const col = `Dup ${tag}`
-    await row(page, names.clean).getByTestId('project-edit').click()
+    await pick(page, names.clean)
+    await page.getByTestId('project-edit').click()
     await page.getByTestId('edit-new-collection').fill(col)
     await page.getByTestId('edit-save').click()
     await expect(page.getByTestId('edit-dialog')).toHaveCount(0)
-    await row(page, names.dirty).getByTestId('project-edit').click()
+    await pick(page, names.dirty)
+    await page.getByTestId('project-edit').click()
     await page.getByTestId('edit-new-collection').fill(col.toLowerCase())
     await page.getByTestId('edit-save').click()
     await expect(page.getByTestId('edit-error')).toContainText('already exists')

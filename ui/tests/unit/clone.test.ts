@@ -61,3 +61,19 @@ test('isAbsolute accepts drive, network and unix paths only', () => {
   assert.ok(isAbsolute('C:\\code') && isAbsolute('d:/x') && isAbsolute('\\\\pc\\share') && isAbsolute('/home/x'))
   assert.ok(!isAbsolute('code') && !isAbsolute('..\\x') && !isAbsolute(''))
 })
+
+test('a card shows On disk when a project has that GitHub name, otherwise Private or Public', async () => {
+  const { repoPill, isPicked } = await import('../../src/clone')
+  const st = { projects: [{ github: 'Bob/Plain' }] } as never
+  assert.equal(repoPill({ name: 'bob/plain', private: true, description: '', updated: '' }, st), 'disk')
+  assert.equal(repoPill({ name: 'bob/x', private: true, description: '', updated: '' }, st), 'private')
+  assert.equal(repoPill({ name: 'bob/y', private: false, description: '', updated: '' }, st), 'public')
+  assert.equal(isPicked({ name: 'Bob/App', private: false, description: '', updated: '' }, 'https://github.com/bob/app.git'), true)
+  assert.equal(isPicked({ name: 'bob/app', private: false, description: '', updated: '' }, ''), false)
+})
+
+test('parseRepoList keeps the updated time and treats a missing one as empty', async () => {
+  const { parseRepoList } = await import('../../src/clone')
+  const l = parseRepoList({ repos: [{ name: 'bob/a', updated: '2026-12-16T10:00:00Z' }, { name: 'bob/b' }] })
+  assert.deepEqual(l.map((r) => r.updated), ['2026-12-16T10:00:00Z', ''])
+})

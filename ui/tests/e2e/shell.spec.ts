@@ -57,8 +57,9 @@ test('sidebar navigation changes the page and marks the current item', async ({ 
     await page.getByRole('button', { name: label, exact: true }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(label)
     await expect(page.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-current', 'page')
-    // Accounts, Projects, Git workspace and Settings are real screens now, so they have no "Planned" pill
-    if (label === 'Accounts' || label === 'Projects' || label === 'Git workspace' || label === 'Settings') await expect(page.getByTestId('planned')).toHaveCount(0)
+    // Accounts, Projects, Git workspace, Settings and About are real screens now, so they have no "Planned" pill; Extensions has its own Preview pill
+    if (label === 'Accounts' || label === 'Projects' || label === 'Git workspace' || label === 'Settings' || label === 'About') await expect(page.getByTestId('planned')).toHaveCount(0)
+    else if (label === 'Extensions') await expect(page.getByTestId('ext-preview')).toContainText('after 1.0')
     else await expect(page.getByTestId('planned')).toContainText(sprint)
   }
   await expect(page.getByRole('button', { name: 'Dashboard', exact: true })).not.toHaveAttribute('aria-current', 'page')
@@ -150,12 +151,13 @@ test('the menu closes to icons, keeps working, and the choice is remembered', as
   await expect(page.getByText('Dashboard', { exact: true }).first()).toBeVisible()
 })
 
-test('the theme button is an icon with a name, also when the menu is closed', async ({ page }) => {
+test('the theme button is a pill with the theme name, and an icon with a name when the menu is closed', async ({ page }) => {
   const btn = page.getByTestId('theme-toggle')
-  await expect(btn).toHaveText('')
+  await expect(btn).toHaveText('Dark')
   await expect(btn).toHaveAttribute('title', 'Switch to the light theme')
   await expect(btn.locator('svg')).toHaveCount(1)
   await page.getByTestId('sidebar-toggle').click()
+  await expect(btn).toHaveText('')
   await btn.click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await expect(btn).toHaveAttribute('title', 'Switch to the dark theme')

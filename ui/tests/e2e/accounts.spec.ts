@@ -55,7 +55,7 @@ test('one account reads "1 account" and "1 project"', async ({ page }) => {
 test('a hostile colour from the engine is not put into the page', async ({ page }) => {
   await withState(page, { profiles: [{ id: 'a1', label: 'X', username: 'x', color: 'red;background:url(http://evil.example/x)' }] })
   await expect(page.getByTestId('account-row')).toHaveCount(1)
-  const style = await page.locator('.avatar').getAttribute('style')
+  const style = await page.locator('.avatar').first().getAttribute('style')
   expect(style ?? '').not.toContain('evil')
 })
 

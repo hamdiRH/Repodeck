@@ -20,7 +20,8 @@ const STATE = {
   cloneDir: 'C:\\code',
 }
 
-async function openClone(page: Page) {
+async function openClone(page: Page, repoList?: (r: import('@playwright/test').Route) => Promise<void>) {
+  await page.route('**/api/repo-list', repoList ?? ((r) => r.fulfill({ json: { repos: [] } })))
   await page.route('**/api/state', (r) => r.fulfill({ json: STATE }))
   await page.route('**/api/git-status', (r) => r.fulfill({ json: { git: {} } }))
   await page.goto(`/?engine=${MOCK}&token=${TOKEN}#/projects`)
@@ -62,21 +63,30 @@ test('the account follows the owner: rule first, same username next, default oth
   await expect(page.getByTestId('clone-account-why')).not.toContainText('Suggested')
 })
 
-test('"Choose from my repositories" lists, filters and fills the repository; a failure is shown', async ({ page }) => {
-  await openClone(page)
+test('the list of the account loads when the window opens, with cards, a filter, a pick and a failure on Refresh', async ({ page }) => {
   let asked: unknown = null
-  await page.route('**/api/repo-list', async (r) => {
+  const iso = (ms: number) => new Date(Date.now() - ms).toISOString()
+  await openClone(page, async (r) => {
     asked = r.request().postDataJSON()
-    await r.fulfill({ json: { repos: [{ name: 'bob/alpha', private: true, description: 'First' }, { name: 'bob/beta', private: false, description: '' }, { name: 'acme/gamma', private: false, description: 'Third tool' }] } })
+    await r.fulfill({ json: { repos: [{ name: 'bob/alpha', private: true, description: 'First', updated: iso(3 * 3600e3) }, { name: 'bob/beta', private: false, description: '', updated: iso(30 * 3600e3) }, { name: 'acme/gamma', private: false, description: 'Third tool' }, { name: 'bob/plain', private: false, description: '', updated: iso(86400e3) }] } })
   })
-  await page.getByTestId('clone-load').click()
-  await expect(page.getByTestId('clone-repo')).toHaveCount(3)
+  await expect(page.getByTestId('clone-repo')).toHaveCount(4)
   expect(asked).toMatchObject({ id: 'a1' })
-  await expect(page.getByTestId('clone-repo').first()).toContainText('(private)')
+  const first = page.getByTestId('clone-repo').first()
+  await expect(first).toContainText('bob/alpha')
+  await expect(first).toContainText('Private')
+  await expect(first).toContainText('Updated 3 hours ago')
+  await expect(first).toHaveAttribute('data-pill', 'private')
+  await expect(page.getByTestId('clone-repo').nth(1)).toContainText('Public')
+  await expect(page.getByTestId('clone-repo').nth(1)).toContainText('Updated 1 day ago')
+  await expect(page.getByTestId('clone-repo').nth(3)).toHaveAttribute('data-pill', 'disk') // bob/plain is already a project
+  await expect(page.getByTestId('clone-repo').nth(3)).toContainText('On disk')
+  await expect(page.getByTestId('clone-repo').nth(3)).toContainText('Cloned already')
   await page.getByTestId('clone-filter').fill('third')
   await expect(page.getByTestId('clone-repo')).toHaveCount(1)
-  await page.getByTestId('clone-repo').getByRole('button').click()
+  await page.getByTestId('clone-repo').click()
   await expect(page.getByTestId('clone-url')).toHaveValue('acme/gamma')
+  await expect(page.getByTestId('clone-repo')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('clone-account')).toHaveValue('a2') // chosen by the rule for acme
   await page.getByTestId('clone-filter').fill('zzz')
   await expect(page.getByTestId('clone-list-empty')).toBeVisible()
@@ -85,6 +95,14 @@ test('"Choose from my repositories" lists, filters and fills the repository; a f
   await page.route('**/api/repo-list', (r) => r.fulfill({ status: 400, json: { error: 'the saved login has expired, sign out and sign in again' } }))
   await page.getByTestId('clone-load').click()
   await expect(page.getByTestId('clone-list-error')).toContainText('expired')
+})
+
+test('choosing another account loads the list of that account', async ({ page }) => {
+  const ids: string[] = []
+  await openClone(page, async (r) => { ids.push((r.request().postDataJSON() as { id: string }).id); await r.fulfill({ json: { repos: [] } }) })
+  await expect.poll(() => ids).toEqual(['a1'])
+  await page.getByTestId('clone-account').selectOption('a2')
+  await expect.poll(() => ids).toEqual(['a1', 'a2'])
 })
 
 test('cloning sends the choices, shows the engine message, and a failure keeps the window open', async ({ page }) => {
@@ -117,16 +135,22 @@ test('project rows offer an account choice, and a "wrong account" fix for the ow
   await page.route('**/api/assign', async (r) => { calls.push(r.request().postDataJSON()); await r.fulfill({ json: { ...STATE, message: 'ok' } }) })
   await page.goto(`/?engine=${MOCK}&token=${TOKEN}#/projects`)
   const row = (n: string) => page.getByTestId('project-row').filter({ has: page.getByTestId('project-name').getByText(n, { exact: true }) })
-  await expect(row('plain').getByTestId('project-better')).toHaveCount(0) // owner bob uses the account of bob
-  await expect(row('chosen').getByTestId('project-better')).toHaveCount(0) // already on the owner's account
-  await expect(row('mine').getByTestId('project-better')).toContainText('belongs to bob-w, but it uses Personal')
-  await row('mine').getByTestId('project-use-better').click()
+  const pick = (n: string) => row(n).getByTestId('project-select').click()
+  await pick('plain')
+  await expect(page.getByTestId('project-better')).toHaveCount(0) // owner bob uses the account of bob
+  await pick('chosen')
+  await expect(page.getByTestId('project-better')).toHaveCount(0) // already on the owner's account
+  await pick('mine')
+  await expect(page.getByTestId('project-better')).toContainText('belongs to bob-w, but it uses Personal')
+  await page.getByTestId('project-use-better').click()
   await expect.poll(() => calls.length).toBe(1)
   expect(calls[0]).toMatchObject({ path: 'C:\\code\\mine', id: 'a2' })
-  await row('chosen').getByTestId('project-account-select').selectOption('')
+  await pick('chosen')
+  await page.getByTestId('project-account-select').selectOption('')
   await expect.poll(() => calls.length).toBe(2)
   expect(calls[1]).toMatchObject({ path: 'C:\\code\\chosen', id: '' })
-  await expect(row('plain').getByTestId('project-account-select').locator('option').first()).toHaveText('Default account (Personal)')
+  await pick('plain')
+  await expect(page.getByTestId('project-account-select').locator('option').first()).toHaveText('Default account (Personal)')
 })
 
 // ---------- Part 2: the real engine (port 4181): a real project, real account choice, real Git settings ----------
@@ -168,16 +192,18 @@ test.describe('real engine', () => {
     await page.goto(`/?engine=${ENGINE}&token=${TOKEN}#/projects`)
     const row = page.getByTestId('project-row').filter({ has: page.getByTestId('project-name').getByText('demo', { exact: true }) })
     await expect(row).toBeVisible()
-    await expect(row.getByTestId('project-better')).toContainText('belongs to ownerw-e2e')
-    await row.getByTestId('project-use-better').click()
-    await expect(row.getByTestId('project-better')).toHaveCount(0)
-    await expect(row.getByTestId('project-account')).toHaveText('ownerw-e2e')
+    await row.getByTestId('project-select').click()
+    const panel = page.getByTestId('project-panel')
+    await expect(panel.getByTestId('project-better')).toContainText('belongs to ownerw-e2e')
+    await panel.getByTestId('project-use-better').click()
+    await expect(panel.getByTestId('project-better')).toHaveCount(0)
+    await expect(panel.getByTestId('project-account')).toHaveText('ownerw-e2e')
     expect(gitOut(dir, 'config', 'user.email')).toBe('me@work.test')
-    await row.getByTestId('project-account-select').selectOption(ids[0]!)
-    await expect(row.getByTestId('project-account')).toHaveText('personal-e2e')
+    await panel.getByTestId('project-account-select').selectOption(ids[0]!)
+    await expect(panel.getByTestId('project-account')).toHaveText('personal-e2e')
     expect(gitOut(dir, 'config', 'user.email')).toBe('me@personal.test')
-    await row.getByTestId('project-account-select').selectOption('')
-    await expect(row.getByTestId('project-account')).toContainText('(default)')
+    await panel.getByTestId('project-account-select').selectOption('')
+    await expect(panel.getByTestId('project-account')).toContainText('(default)')
   })
 
   test('cloning into a folder that does not exist is refused by the engine and the message is shown', async ({ page }) => {

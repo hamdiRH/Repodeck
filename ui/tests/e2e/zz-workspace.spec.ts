@@ -118,8 +118,10 @@ test('without a project, or with an unknown one, the page lists projects to open
 test('every project row opens its workspace (not a missing one)', async ({ page }) => {
   await openMock(page, VIEW, 'projects')
   const row = (n: string) => page.getByTestId('project-row').filter({ has: page.getByTestId('project-name').getByText(n, { exact: true }) })
-  await expect(row('gone').getByTestId('project-workspace')).toHaveCount(0)
-  await row('api').getByTestId('project-workspace').click()
+  await row('gone').getByTestId('project-select').click()
+  await expect(page.getByTestId('project-workspace')).toHaveCount(0)
+  await row('api').getByTestId('project-select').click()
+  await page.getByTestId('project-workspace').click()
   await expect(page.getByTestId('ws-name')).toHaveText('api')
   await expect(page.locator('[data-testid="main"]')).toBeVisible()
 })

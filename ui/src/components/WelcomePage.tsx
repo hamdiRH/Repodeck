@@ -98,6 +98,11 @@ export function WelcomePage({ state, ask, refresh, onDone }: Props) {
                 onChange={(e: { target: { checked: boolean } }) => void guard(async () => { await ask('autostart', { all: e.target.checked }); await refresh() })} />
               {t('wel.autostart')}
             </label>
+            <label className="row wel-check-box">
+              <input type="checkbox" data-testid="wel-autoupdate" checked={state.updateAuto}
+                onChange={(e: { target: { checked: boolean } }) => void guard(async () => { await ask('update-auto', { all: e.target.checked }); await refresh() })} />
+              {t('wel.autoupdate')}
+            </label>
           </div>
         )}
 
@@ -139,7 +144,7 @@ export function WelcomePage({ state, ask, refresh, onDone }: Props) {
         </div>
       </div>
 
-      {adding && <AddAccountDialog existing={state.accounts.map((a) => a.username)} ask={ask} save={save} onClose={() => setAdding(false)} />}
+      {adding && <AddAccountDialog existing={state.accounts.map((a) => a.username)} ask={ask} save={save} onClose={() => setAdding(false)} onScan={() => { setAdding(false); setScanning(true) }} />}
       {scanning && <ScanDialog initialFolders={state.folders} initialDepth={state.scanDepth} ask={ask} onScanned={() => { void refresh() }} onClose={() => setScanning(false)} />}
     </div>
   )
@@ -155,8 +160,8 @@ function CheckItem({ row }: { row: CheckRow }) {
     <div className={`wel-chk ${tone}`} data-testid={`wel-${row.id}`} data-found={row.found}>
       <div className="wel-ic" aria-hidden="true">{row.found ? '✓' : '!'}</div>
       <div className="wel-chk-t">
-        <b>{t(NAMES[row.id])}</b>{row.optional && <span className="muted"> · {t('wel.optional')}</span>}
-        <div className="muted mono small">{row.found && row.detail ? row.detail : t(NOTES[row.id])}</div>
+        <b>{t(NAMES[row.id])}</b>{row.optional && row.id !== 'gcm' && <span className="muted"> · {t('wel.optional')}</span>}
+        {row.found && row.detail ? <div className="muted mono small" data-testid={`wel-detail-${row.id}`}>{row.detail}</div> : <div className="muted small">{t(NOTES[row.id])}</div>}
       </div>
       {row.found
         ? <span className="pill ok">{t('wel.found')}</span>

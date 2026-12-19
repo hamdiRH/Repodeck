@@ -16,6 +16,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -44,6 +45,8 @@ type Config struct {
 	Lang      string    `json:"lang"`
 	CloneDir  string    `json:"cloneDir"`
 	Favorites []string  `json:"favorites,omitempty"`
+	// Opened is when each project was last opened in the workspace (seconds since 1970), for the Recent filter.
+	Opened map[string]int64 `json:"opened,omitempty"`
 	// Tags (by project path) and Collections are the user's own grouping of projects.
 	Tags        map[string][]string `json:"tags,omitempty"`
 	Collections []Collection        `json:"collections,omitempty"`
@@ -53,6 +56,13 @@ type Config struct {
 	Welcome bool `json:"welcome,omitempty"`
 	// KeepTray is nil until chosen, which means on: closing the window keeps Repodeck running in the tray.
 	KeepTray *bool `json:"keepTray,omitempty"`
+	// Editor is what the Open in editor button starts: "" or "code" (VS Code), "cursor" or "custom" (the program in EditorPath).
+	Editor     string `json:"editor,omitempty"`
+	EditorPath string `json:"editorPath,omitempty"`
+	// GitExe is a git.exe the person chose when Git was not found on the PATH. Empty means: use the PATH.
+	GitExe string `json:"gitExe,omitempty"`
+	// UpdateAuto is nil until chosen, which means on: the window checks for updates by itself once a day.
+	UpdateAuto *bool `json:"updateAuto,omitempty"`
 }
 
 const credKey = "credential.https://github.com.username"
@@ -355,37 +365,100 @@ var progress struct {
 	running atomic.Bool
 	visited atomic.Int64
 	found   atomic.Int64
+	fresh   atomic.Int64 // found folders that are not in the list yet (before the GitHub check, so it can be a little high)
+	stop    atomic.Bool  // set by scan-stop: the walk ends at the next folder and what was found so far is kept
 	folder  atomic.Value // string: the scan folder being walked
+	path    atomic.Value // string: the folder being looked at now (updated every few folders)
+
+	mu    sync.Mutex
+	rows  []scanRow // one per scan folder, in order
+	known []string  // the project list before this scan, to count the new ones
+}
+
+// scanStep is for tests only: called for every folder the walk looks at.
+var scanStep func(p string)
+
+// scanRow is the state of one scan folder: waiting, scanning or done, and how many Git folders it holds.
+type scanRow struct {
+	Folder string `json:"folder"`
+	State  string `json:"state"`
+	Found  int    `json:"found"`
 }
 
 func scanProgress() map[string]any {
 	f, _ := progress.folder.Load().(string)
-	return map[string]any{"running": progress.running.Load(), "visited": progress.visited.Load(), "found": progress.found.Load(), "folder": f}
+	pa, _ := progress.path.Load().(string)
+	progress.mu.Lock()
+	rows := slices.Clone(progress.rows)
+	progress.mu.Unlock()
+	if rows == nil {
+		rows = []scanRow{}
+	}
+	return map[string]any{"running": progress.running.Load(), "visited": progress.visited.Load(), "found": progress.found.Load(), "new": progress.fresh.Load(), "folder": f, "path": pa, "rows": rows, "stopped": progress.stop.Load()}
+}
+
+// scanStop asks the running scan to end early. It is safe to call when nothing runs.
+func scanStop() map[string]any {
+	if progress.running.Load() {
+		progress.stop.Store(true)
+	}
+	return map[string]any{}
+}
+
+func setRow(i int, f func(*scanRow)) {
+	progress.mu.Lock()
+	defer progress.mu.Unlock()
+	if i < len(progress.rows) {
+		f(&progress.rows[i])
+	}
 }
 
 // scan finds Git projects with a GitHub remote below the folders, at most `depth` levels down. It never writes anything.
 func scan(folders []string, depth int) []string {
 	progress.visited.Store(0)
 	progress.found.Store(0)
+	progress.fresh.Store(0)
+	progress.stop.Store(false)
 	progress.folder.Store("")
+	progress.path.Store("")
+	progress.mu.Lock()
+	progress.rows = make([]scanRow, len(folders))
+	for i, f := range folders {
+		progress.rows[i] = scanRow{Folder: filepath.Clean(f), State: "waiting"}
+	}
+	known := slices.Clone(progress.known)
+	progress.mu.Unlock()
 	progress.running.Store(true)
 	defer progress.running.Store(false)
 	depth = scanDepthOr(depth, 0)
 	found := []string{}
-	for _, root := range folders {
+	for i, root := range folders {
 		root = filepath.Clean(root)
 		progress.folder.Store(root)
+		setRow(i, func(r *scanRow) { r.State = "scanning" })
 		filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if progress.stop.Load() {
+				return fs.SkipAll
+			}
 			if err != nil || !d.IsDir() {
 				return nil // unreadable folders are skipped
 			}
 			if p != root && (skip[strings.ToLower(d.Name())] || d.Name() == ".git") {
 				return filepath.SkipDir
 			}
-			progress.visited.Add(1)
+			if progress.visited.Add(1)%20 == 1 {
+				progress.path.Store(p)
+			}
+			if scanStep != nil {
+				scanStep(p)
+			}
 			if _, e := os.Stat(filepath.Join(p, ".git")); e == nil {
 				found = append(found, p)
 				progress.found.Add(1)
+				setRow(i, func(r *scanRow) { r.Found++ })
+				if !hasPath(known, p) {
+					progress.fresh.Add(1)
+				}
 				return filepath.SkipDir
 			}
 			if rel, e := filepath.Rel(root, p); e == nil && rel != "." && strings.Count(rel, string(filepath.Separator))+1 >= depth {
@@ -393,6 +466,10 @@ func scan(folders []string, depth int) []string {
 			}
 			return nil
 		})
+		setRow(i, func(r *scanRow) { r.State = "done" })
+		if progress.stop.Load() {
+			break
+		}
 	}
 	slices.Sort(found)
 	found = slices.Compact(found)
